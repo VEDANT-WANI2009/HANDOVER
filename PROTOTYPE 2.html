@@ -1,0 +1,2167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Handover — Institutional Knowledge & Offboarding Platform</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Identity Services for optional real Gmail OAuth 2.0 -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            canvas: '#F8FAFC',
+            surface: '#FFFFFF',
+            border: '#E2E8F0',
+            ink: '#0F172A',
+            muted: '#475569',
+            action: '#18181B',
+            accent: '#2563EB',
+            cleared: '#059669',
+            redacted: '#D97706',
+            quarantined: '#DC2626',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Crisp subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+    /* Rendered Markdown styles for SOPs and Q&A */
+    .md-render h1 { font-size: 1.25rem; font-weight: 700; color: #0F172A; margin: 1.25rem 0 0.5rem; letter-spacing: -0.01em; }
+    .md-render h2 { font-size: 1rem; font-weight: 600; color: #0F172A; margin: 1.25rem 0 0.5rem; padding-bottom: 0.25rem; border-bottom: 1px solid #E2E8F0; }
+    .md-render h3 { font-size: 0.9rem; font-weight: 600; color: #1E293B; margin: 1rem 0 0.35rem; }
+    .md-render p { font-size: 0.875rem; line-height: 1.65; color: #334155; margin-bottom: 0.65rem; }
+    .md-render ul { list-style-type: disc; padding-left: 1.35rem; margin-bottom: 0.75rem; font-size: 0.875rem; color: #334155; }
+    .md-render ol { list-style-type: decimal; padding-left: 1.35rem; margin-bottom: 0.75rem; font-size: 0.875rem; color: #334155; }
+    .md-render li { margin-bottom: 0.3rem; line-height: 1.55; }
+    .md-render code { font-family: 'JetBrains Mono', monospace; font-size: 0.8em; background: #F1F5F9; color: #0F172A; padding: 0.1rem 0.35rem; border-radius: 4px; border: 1px solid #E2E8F0; }
+    .md-render pre { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 0.75rem; overflow-x: auto; margin-bottom: 0.75rem; }
+    .md-render pre code { background: transparent; border: 0; padding: 0; }
+    .md-render strong { font-weight: 600; color: #0F172A; }
+
+    /* Highlighted redaction tokens in Compliance Inspector */
+    .redacted-token {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      background-color: #FEF3C7;
+      color: #B45309;
+      border: 1px solid #FDE68A;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    /* Print-Ready Handover Dossier */
+    #printDossier { display: none; }
+    @media print {
+      body { background: #FFFFFF !important; }
+      #appShell, #modalOverlay, #toastContainer, #sourceDrawerOverlay { display: none !important; }
+      #printDossier { display: block !important; color: #0F172A; padding: 0; }
+      .print-break { page-break-before: always; }
+    }
+  </style>
+</head>
+<body class="overflow-x-hidden">
+
+  <!-- ==================== MAIN APPLICATION SHELL ==================== -->
+  <div id="appShell" class="flex min-h-screen">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="mobileSidebarBackdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/40 z-30 hidden lg:hidden"></div>
+
+    <!-- ==================== LEFT FIXED SIDEBAR (240px) ==================== -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-[240px] bg-white border-r border-[#E2E8F0] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-150 ease-out shrink-0">
+      <!-- Workspace Header -->
+      <div class="h-14 px-4 border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-6 h-6 rounded bg-[#18181B] flex items-center justify-center text-white">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 3h5v5"/><path d="M8 21H3v-5"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>
+            </svg>
+          </div>
+          <span class="text-sm font-semibold tracking-tight text-[#0F172A]">Handover</span>
+        </div>
+        <span class="font-mono text-[10px] font-medium text-[#475569] bg-[#F8FAFC] border border-[#E2E8F0] px-1.5 py-0.5 rounded">v1.0</span>
+      </div>
+
+      <!-- Offboarding Case Selector -->
+      <div class="p-3 border-b border-[#E2E8F0] space-y-2">
+        <div class="flex items-center justify-between">
+          <label for="caseSelector" class="text-[11px] font-medium uppercase tracking-wider text-[#475569]">Offboarding Case</label>
+          <button onclick="openNewCaseModal()" class="text-[11px] font-medium text-[#2563EB] hover:underline flex items-center gap-0.5">
+            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+            New Case
+          </button>
+        </div>
+        <select id="caseSelector" onchange="switchCase(this.value)" class="w-full text-xs font-medium text-[#0F172A] bg-[#F8FAFC] border border-[#E2E8F0] rounded-md px-2.5 py-1.5 focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]">
+        </select>
+        <div id="sidebarCaseMeta" class="text-[11px] text-[#475569] leading-snug px-0.5 truncate"></div>
+      </div>
+
+      <!-- Primary Navigation -->
+      <nav class="flex-1 p-2.5 space-y-0.5 overflow-y-auto">
+        <button onclick="navigate('overview')" data-nav="overview" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+            Overview
+          </span>
+        </button>
+
+        <button onclick="navigate('sources')" data-nav="sources" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
+            Data Sources
+          </span>
+          <span id="navCountSources" class="font-mono text-[10px] text-[#475569]">0</span>
+        </button>
+
+        <button onclick="navigate('privacy')" data-nav="privacy" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+            Privacy & Audit
+          </span>
+          <span id="navCountPrivacy" class="font-mono text-[10px] text-[#475569]">0</span>
+        </button>
+
+        <button onclick="navigate('playbooks')" data-nav="playbooks" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
+            Playbooks & SOPs
+          </span>
+          <span id="navCountSops" class="font-mono text-[10px] text-[#475569]">0</span>
+        </button>
+
+        <button onclick="navigate('directory')" data-nav="directory" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Contacts & Tools
+          </span>
+        </button>
+
+        <button onclick="navigate('qa')" data-nav="qa" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            Knowledge Q&A
+          </span>
+        </button>
+
+        <div class="pt-3 mt-3 border-t border-[#E2E8F0]">
+          <button onclick="navigate('settings')" data-nav="settings" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+              Settings
+            </span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Storage & Engine Footer -->
+      <div class="p-3 border-t border-[#E2E8F0] bg-[#F8FAFC] text-[11px] text-[#475569] space-y-1">
+        <div class="flex items-center justify-between">
+          <span>Storage</span>
+          <span class="font-mono text-[#0F172A]">IndexedDB Local</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>Model</span>
+          <span id="sidebarModelBadge" class="font-mono text-[#0F172A] truncate max-w-[130px]">Built-in Gemini</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN CONTENT AREA ==================== -->
+    <div class="flex-1 flex flex-col lg:pl-[240px] min-w-0">
+
+      <!-- Top Bar -->
+      <header class="sticky top-0 z-20 h-14 bg-white border-b border-[#E2E8F0] px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 rounded-md border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A]">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="flex items-center gap-2 text-xs text-[#475569] truncate">
+            <span id="headerCaseName" class="font-medium text-[#0F172A] truncate">No Active Case</span>
+            <span>/</span>
+            <span id="headerViewTitle" class="font-medium text-[#475569]">Overview</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="exportPrintDossier()" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E2E8F0] transition">
+            <svg class="w-3.5 h-3.5 text-[#475569]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+            Export Dossier (PDF)
+          </button>
+          <button onclick="openNewCaseModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#18181B] hover:bg-slate-800 text-white transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+            New Case
+          </button>
+        </div>
+      </header>
+
+      <!-- Views Container -->
+      <main class="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+
+        <!-- ==================== VIEW 1: OVERVIEW ==================== -->
+        <section id="view-overview" class="app-view space-y-6">
+          <!-- Case Summary Banner -->
+          <div class="bg-white border border-[#E2E8F0] rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2.5">
+                <h1 id="ovEmployeeName" class="text-lg font-semibold text-[#0F172A]">—</h1>
+                <span id="ovDepartment" class="text-[11px] font-medium px-2 py-0.5 rounded bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569]">—</span>
+              </div>
+              <p id="ovMetaLine" class="text-xs text-[#475569]">Role: — | Last Working Day: — | Successor: —</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="navigate('sources')" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[#18181B] hover:bg-slate-800 text-white transition">Ingest Data</button>
+              <button onclick="navigate('playbooks')" class="px-3 py-1.5 rounded-md text-xs font-medium bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E2E8F0] transition">Manage Playbooks</button>
+            </div>
+          </div>
+
+          <!-- KPI Grid -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white border border-[#E2E8F0] rounded-lg p-4">
+              <div class="text-xs font-medium text-[#475569]">Total Records Ingested</div>
+              <div id="kpiTotalRecords" class="text-2xl font-semibold text-[#0F172A] mt-1 font-mono">0</div>
+              <div class="text-[11px] text-[#475569] mt-1">Email, Slack, Logs, Notes</div>
+            </div>
+            <div class="bg-white border border-[#E2E8F0] rounded-lg p-4">
+              <div class="text-xs font-medium text-[#059669]">Indexed (Cleared + Redacted)</div>
+              <div id="kpiIndexedRecords" class="text-2xl font-semibold text-[#059669] mt-1 font-mono">0</div>
+              <div class="text-[11px] text-[#475569] mt-1">Available in BM25 retrieval index</div>
+            </div>
+            <div class="bg-white border border-[#E2E8F0] rounded-lg p-4">
+              <div class="text-xs font-medium text-[#DC2626]">Quarantined Records</div>
+              <div id="kpiQuarantined" class="text-2xl font-semibold text-[#DC2626] mt-1 font-mono">0</div>
+              <div class="text-[11px] text-[#475569] mt-1">Excluded from search & LLM context</div>
+            </div>
+            <div class="bg-white border border-[#E2E8F0] rounded-lg p-4">
+              <div class="text-xs font-medium text-[#2563EB]">Verified SOPs / Total</div>
+              <div id="kpiSops" class="text-2xl font-semibold text-[#0F172A] mt-1 font-mono">0 / 0</div>
+              <div class="text-[11px] text-[#475569] mt-1">Playbooks ready for successor</div>
+            </div>
+          </div>
+
+          <!-- Offboarding Readiness Checklist -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-[#0F172A]">Offboarding Readiness Checklist</h2>
+                <span id="ovReadinessPct" class="font-mono text-xs font-semibold text-[#0F172A]">0%</span>
+              </div>
+              <div id="ovChecklist" class="divide-y divide-[#E2E8F0] text-xs"></div>
+            </div>
+
+            <div class="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-[#E2E8F0]">
+                <h2 class="text-sm font-semibold text-[#0F172A]">Recent Playbooks</h2>
+              </div>
+              <div id="ovRecentSops" class="divide-y divide-[#E2E8F0] text-xs"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: DATA SOURCES ==================== -->
+        <section id="view-sources" class="app-view hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Real File Ingestion Dropzone -->
+            <div class="lg:col-span-2 bg-white border border-[#E2E8F0] rounded-lg p-5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <h2 class="text-sm font-semibold text-[#0F172A]">Local Archive Ingestion</h2>
+                  <button onclick="openManualRecordModal()" class="text-xs font-medium text-[#2563EB] hover:underline">+ Add Manual Record</button>
+                </div>
+                <p class="text-xs text-[#475569]">Files are parsed locally in your browser and scanned by the Privacy Engine before indexing. Supported formats: Gmail Takeout (<span class="font-mono">.mbox</span>), individual emails (<span class="font-mono">.eml</span>), Slack export (<span class="font-mono">.json</span>), ticket logs (<span class="font-mono">.csv</span>), and runbooks (<span class="font-mono">.txt</span>, <span class="font-mono">.md</span>).</p>
+
+                <label id="fileDropzone" for="archiveFileInput" class="mt-4 flex flex-col items-center justify-center w-full h-44 border border-dashed border-[#CBD5E1] rounded-lg bg-[#F8FAFC] hover:border-[#2563EB] hover:bg-blue-50/30 cursor-pointer transition">
+                  <svg class="w-6 h-6 text-[#475569] mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                  <p class="text-xs font-medium text-[#0F172A]">Drop .mbox, .eml, .json, .csv, .md, or .txt files here</p>
+                  <p class="text-[11px] text-[#475569] mt-1">or click to browse local filesystem</p>
+                  <input id="archiveFileInput" type="file" multiple accept=".mbox,.eml,.json,.csv,.txt,.md" class="hidden" onchange="handleFilesSelected(event)" />
+                </label>
+
+                <div class="mt-3 flex items-center justify-between text-[11px] text-[#475569]">
+                  <span id="ingestProgressText">Ready for ingestion.</span>
+                  <button onclick="loadSampleArchive()" class="text-[#475569] hover:text-[#0F172A] underline decoration-slate-300 underline-offset-2">Load sample IT Operations archive to test parser</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Real Gmail OAuth 2.0 Connector -->
+            <div class="bg-white border border-[#E2E8F0] rounded-lg p-5 flex flex-col justify-between space-y-4">
+              <div>
+                <div class="flex items-center justify-between">
+                  <h2 class="text-sm font-semibold text-[#0F172A]">Gmail API Connector (OAuth 2.0)</h2>
+                  <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569]">gmail.readonly</span>
+                </div>
+                <p class="text-xs text-[#475569] mt-1">Fetch recent threads directly from Google Workspace when hosted on an authorized origin.</p>
+
+                <div class="mt-3 space-y-2.5">
+                  <div>
+                    <label class="block text-[11px] font-medium text-[#475569] mb-1">Google Cloud OAuth Client ID</label>
+                    <input id="gmailClientId" type="text" placeholder="1234567890-xxx.apps.googleusercontent.com" class="w-full font-mono text-xs border border-[#E2E8F0] rounded-md px-2.5 py-1.5 focus:outline-none focus:border-[#2563EB]" />
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block text-[11px] font-medium text-[#475569] mb-1">Gmail Query</label>
+                      <input id="gmailQuery" type="text" value="in:sent OR label:work" class="w-full font-mono text-xs border border-[#E2E8F0] rounded-md px-2.5 py-1.5 focus:outline-none focus:border-[#2563EB]" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-medium text-[#475569] mb-1">Max Messages</label>
+                      <input id="gmailMaxResults" type="number" value="25" min="1" max="100" class="w-full font-mono text-xs border border-[#E2E8F0] rounded-md px-2.5 py-1.5 focus:outline-none focus:border-[#2563EB]" />
+                    </div>
+                  </div>
+                  <button onclick="connectAndFetchGmail()" class="w-full py-1.5 px-3 rounded-md bg-[#18181B] hover:bg-slate-800 text-white text-xs font-medium transition">
+                    Authorize & Sync Gmail
+                  </button>
+                </div>
+              </div>
+              <details class="text-[11px] text-[#475569] border-t border-[#E2E8F0] pt-2.5">
+                <summary class="cursor-pointer font-medium text-[#0F172A]">OAuth Setup Requirements</summary>
+                <ol class="list-decimal pl-4 mt-1.5 space-y-1">
+                  <li>Enable Gmail API in Google Cloud Console.</li>
+                  <li>Create an OAuth 2.0 Web Client ID.</li>
+                  <li>Add your hosted origin (e.g., <span class="font-mono">https://handover.yourdomain.com</span>) to Authorized JavaScript Origins.</li>
+                </ol>
+              </details>
+            </div>
+          </div>
+
+          <!-- Ingested Records Table -->
+          <div class="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+              <h3 class="text-sm font-semibold text-[#0F172A]">Ingested Records</h3>
+              <input id="sourcesSearchInput" type="text" oninput="renderSourcesTable()" placeholder="Filter by subject, sender, or ID..." class="text-xs border border-[#E2E8F0] rounded-md px-3 py-1.5 w-64 focus:outline-none focus:border-[#2563EB]" />
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-medium uppercase tracking-wider text-[#475569]">
+                    <th class="px-4 py-2.5">Record ID</th>
+                    <th class="px-4 py-2.5">Source</th>
+                    <th class="px-4 py-2.5">Subject / Title</th>
+                    <th class="px-4 py-2.5">Sender</th>
+                    <th class="px-4 py-2.5">Date</th>
+                    <th class="px-4 py-2.5">Compliance Status</th>
+                  </tr>
+                </thead>
+                <tbody id="sourcesTableBody" class="divide-y divide-[#E2E8F0] text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 3: PRIVACY & AUDIT ==================== -->
+        <section id="view-privacy" class="app-view hidden space-y-6">
+          <!-- Policy Controls -->
+          <div class="bg-white border border-[#E2E8F0] rounded-lg p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E2E8F0]">
+              <div>
+                <h2 class="text-sm font-semibold text-[#0F172A]">Deterministic Privacy & Compliance Policy</h2>
+                <p class="text-xs text-[#475569] mt-0.5">Executed locally before indexing or LLM transmission. Quarantined records are strictly excluded from search and AI context.</p>
+              </div>
+              <button onclick="saveAndRescanPolicy()" class="px-3 py-1.5 rounded-md bg-[#18181B] hover:bg-slate-800 text-white text-xs font-medium transition">
+                Save Policy & Re-Scan Records
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <!-- Quarantine Category Rules -->
+              <div class="space-y-3">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-[#475569]">Quarantine Rules (Exclude Entire Record)</h3>
+                <div class="space-y-2.5">
+                  <div class="border border-[#E2E8F0] rounded-md p-3 bg-[#F8FAFC]">
+                    <label class="flex items-center gap-2 text-xs font-medium text-[#0F172A]">
+                      <input type="checkbox" id="polQuarantineHR" class="rounded border-slate-300 text-[#18181B]" />
+                      HR, Payroll & Compensation
+                    </label>
+                    <input id="polKeywordsHR" type="text" class="mt-2 w-full font-mono text-[11px] bg-white border border-[#E2E8F0] rounded px-2 py-1 focus:outline-none focus:border-[#2563EB]" />
+                  </div>
+                  <div class="border border-[#E2E8F0] rounded-md p-3 bg-[#F8FAFC]">
+                    <label class="flex items-center gap-2 text-xs font-medium text-[#0F172A]">
+                      <input type="checkbox" id="polQuarantinePersonal" class="rounded border-slate-300 text-[#18181B]" />
+                      Personal, Banking & Travel
+                    </label>
+                    <input id="polKeywordsPersonal" type="text" class="mt-2 w-full font-mono text-[11px] bg-white border border-[#E2E8F0] rounded px-2 py-1 focus:outline-none focus:border-[#2563EB]" />
+                  </div>
+                  <div class="border border-[#E2E8F0] rounded-md p-3 bg-[#F8FAFC]">
+                    <label class="flex items-center gap-2 text-xs font-medium text-[#0F172A]">
+                      <input type="checkbox" id="polQuarantineLegal" class="rounded border-slate-300 text-[#18181B]" />
+                      Legal & Medical Privileged
+                    </label>
+                    <input id="polKeywordsLegal" type="text" class="mt-2 w-full font-mono text-[11px] bg-white border border-[#E2E8F0] rounded px-2 py-1 focus:outline-none focus:border-[#2563EB]" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Regex Redaction Rules -->
+              <div class="space-y-3">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-[#475569]">Inline PII & Secret Redaction (Sanitize & Index)</h3>
+                <div class="border border-[#E2E8F0] rounded-md divide-y divide-[#E2E8F0] bg-[#F8FAFC] text-xs">
+                  <label class="flex items-center justify-between p-3 cursor-pointer">
+                    <div>
+                      <div class="font-medium text-[#0F172A]">API Keys & Bearer Tokens</div>
+                      <div class="font-mono text-[10px] text-[#475569]">AKIA..., sk_live_..., ghp_..., Bearer ...</div>
+                    </div>
+                    <input type="checkbox" id="polRedactKeys" class="rounded border-slate-300 text-[#18181B]" />
+                  </label>
+                  <label class="flex items-center justify-between p-3 cursor-pointer">
+                    <div>
+                      <div class="font-medium text-[#0F172A]">Passwords & OTPs</div>
+                      <div class="font-mono text-[10px] text-[#475569]">password=..., passcode: ..., OTP ...</div>
+                    </div>
+                    <input type="checkbox" id="polRedactPasswords" class="rounded border-slate-300 text-[#18181B]" />
+                  </label>
+                  <label class="flex items-center justify-between p-3 cursor-pointer">
+                    <div>
+                      <div class="font-medium text-[#0F172A]">Credit Cards & Gov IDs (SSN / PAN)</div>
+                      <div class="font-mono text-[10px] text-[#475569]">16-digit PAN, XXX-XX-XXXX, [A-Z]{5}[0-9]{4}[A-Z]</div>
+                    </div>
+                    <input type="checkbox" id="polRedactGovIds" class="rounded border-slate-300 text-[#18181B]" />
+                  </label>
+                  <label class="flex items-center justify-between p-3 cursor-pointer">
+                    <div>
+                      <div class="font-medium text-[#0F172A]">Personal Phone Numbers</div>
+                      <div class="font-mono text-[10px] text-[#475569]">International & 10-digit mobile patterns</div>
+                    </div>
+                    <input type="checkbox" id="polRedactPhones" class="rounded border-slate-300 text-[#18181B]" />
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Master-Detail Audit Table & Side-by-Side Inspector -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+            <div class="xl:col-span-5 bg-white border border-[#E2E8F0] rounded-lg overflow-hidden flex flex-col max-h-[620px]">
+              <div class="p-3 border-b border-[#E2E8F0] flex items-center justify-between gap-2 bg-[#F8FAFC]">
+                <div class="flex items-center gap-1" id="auditFilterTabs">
+                  <button onclick="setAuditFilter('all')" data-af="all" class="audit-filter-btn px-2.5 py-1 rounded text-[11px] font-medium">All</button>
+                  <button onclick="setAuditFilter('cleared')" data-af="cleared" class="audit-filter-btn px-2.5 py-1 rounded text-[11px] font-medium">Cleared</button>
+                  <button onclick="setAuditFilter('redacted')" data-af="redacted" class="audit-filter-btn px-2.5 py-1 rounded text-[11px] font-medium">Redacted</button>
+                  <button onclick="setAuditFilter('quarantined')" data-af="quarantined" class="audit-filter-btn px-2.5 py-1 rounded text-[11px] font-medium">Quarantined</button>
+                </div>
+              </div>
+              <div id="auditRecordList" class="flex-1 overflow-y-auto divide-y divide-[#E2E8F0]"></div>
+            </div>
+
+            <!-- Side-by-Side Compliance Inspector -->
+            <div id="auditInspector" class="xl:col-span-7 bg-white border border-[#E2E8F0] rounded-lg p-5 flex flex-col justify-between min-h-[420px]">
+              <div class="m-auto text-center text-xs text-[#475569]">Select a record from the audit list to inspect metadata, compliance flags, and original vs. sanitized diff.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 4: PLAYBOOKS & SOPs ==================== -->
+        <section id="view-playbooks" class="app-view hidden space-y-6">
+          <!-- Workflow Discovery Bar -->
+          <div class="bg-white border border-[#E2E8F0] rounded-lg p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-sm font-semibold text-[#0F172A]">Workflow Discovery & Standard Operating Procedures</h2>
+                <p class="text-xs text-[#475569] mt-0.5">Identify recurring operational workflows from cleared records or author runbooks directly.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="createBlankSOP()" class="px-3 py-1.5 rounded-md text-xs font-medium bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E2E8F0] transition">+ Blank SOP</button>
+                <button id="btnDiscoverWorkflows" onclick="discoverWorkflows()" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[#18181B] hover:bg-slate-800 text-white transition disabled:opacity-50">Discover Recurring Workflows</button>
+              </div>
+            </div>
+
+            <!-- Discovered Workflows Strip -->
+            <div id="discoveredWorkflowsContainer" class="hidden mt-4 pt-4 border-t border-[#E2E8F0]">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-2.5">Discovered Workflows (Click Generate SOP)</div>
+              <div id="discoveredWorkflowsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+          </div>
+
+          <!-- Playbooks Master-Detail Editor -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Saved SOPs List -->
+            <div class="lg:col-span-3 bg-white border border-[#E2E8F0] rounded-lg overflow-hidden flex flex-col max-h-[680px]">
+              <div class="px-4 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#0F172A]">Case Playbooks</div>
+              <div id="sopListSidebar" class="flex-1 overflow-y-auto divide-y divide-[#E2E8F0]"></div>
+            </div>
+
+            <!-- Split-Preview Markdown Editor -->
+            <div class="lg:col-span-9 bg-white border border-[#E2E8F0] rounded-lg overflow-hidden flex flex-col min-h-[620px]">
+              <div id="sopEditorEmpty" class="m-auto p-8 text-center text-xs text-[#475569]">
+                Select a playbook from the left, create a blank SOP, or run Workflow Discovery to generate a runbook.
+              </div>
+              <div id="sopEditorWorkspace" class="hidden flex-1 flex flex-col">
+                <!-- Editor Toolbar -->
+                <div class="px-4 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-3">
+                  <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                    <input id="sopTitleInput" type="text" oninput="scheduleSopAutosave()" class="w-full text-sm font-semibold text-[#0F172A] bg-white border border-[#E2E8F0] rounded-md px-2.5 py-1 focus:outline-none focus:border-[#2563EB]" placeholder="SOP Title" />
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <select id="sopStatusSelect" onchange="scheduleSopAutosave()" class="text-xs font-medium bg-white border border-[#E2E8F0] rounded-md px-2 py-1 focus:outline-none focus:border-[#2563EB]">
+                      <option value="Draft">Draft</option>
+                      <option value="In Review">In Review</option>
+                      <option value="Verified">Verified</option>
+                    </select>
+                    <button onclick="downloadCurrentSopMd()" class="px-2.5 py-1 rounded-md text-xs font-medium bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E2E8F0]">Export .md</button>
+                    <button onclick="deleteCurrentSop()" class="px-2.5 py-1 rounded-md text-xs font-medium text-[#DC2626] hover:bg-red-50 border border-[#E2E8F0]">Delete</button>
+                  </div>
+                </div>
+                <!-- Split Panes -->
+                <div class="flex-1 grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#E2E8F0]">
+                  <div class="flex flex-col">
+                    <div class="px-4 py-1.5 border-b border-[#E2E8F0] text-[10px] font-mono uppercase tracking-wider text-[#475569] bg-white">Markdown Source</div>
+                    <textarea id="sopMarkdownInput" oninput="handleSopMarkdownEdit()" class="flex-1 w-full p-4 font-mono text-xs leading-relaxed text-[#0F172A] resize-none focus:outline-none" placeholder="Write or edit Markdown runbook..."></textarea>
+                  </div>
+                  <div class="flex flex-col bg-[#F8FAFC]/50">
+                    <div class="px-4 py-1.5 border-b border-[#E2E8F0] text-[10px] font-mono uppercase tracking-wider text-[#475569] bg-white">Live Preview</div>
+                    <div id="sopMarkdownPreview" class="flex-1 p-5 overflow-y-auto md-render"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 5: CONTACTS & TOOLS ==================== -->
+        <section id="view-directory" class="app-view hidden space-y-6">
+          <div class="bg-white border border-[#E2E8F0] rounded-lg overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-sm font-semibold text-[#0F172A]">Deterministic Contacts Directory</h2>
+                <p class="text-xs text-[#475569]">Extracted directly from cleared & redacted record headers and bodies.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="dirSearchInput" type="text" oninput="renderDirectory()" placeholder="Search email or domain..." class="text-xs border border-[#E2E8F0] rounded-md px-3 py-1.5 w-56 focus:outline-none focus:border-[#2563EB]" />
+                <button onclick="exportContactsCsv()" class="px-3 py-1.5 rounded-md text-xs font-medium bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E2E8F0]">Export CSV</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-medium uppercase tracking-wider text-[#475569]">
+                    <th class="px-4 py-2.5">Email Address</th>
+                    <th class="px-4 py-2.5">Organization / Domain</th>
+                    <th class="px-4 py-2.5">Interactions</th>
+                    <th class="px-4 py-2.5">Last Contact</th>
+                    <th class="px-4 py-2.5">Source Records</th>
+                  </tr>
+                </thead>
+                <tbody id="contactsTableBody" class="divide-y divide-[#E2E8F0] text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="bg-white border border-[#E2E8F0] rounded-lg p-5">
+            <h2 class="text-sm font-semibold text-[#0F172A]">Referenced SaaS Tools & Domains</h2>
+            <p class="text-xs text-[#475569] mt-0.5 mb-4">Deterministic extraction of URLs, infrastructure tools, and SaaS platforms referenced in the archive.</p>
+            <div id="toolsDirectoryGrid" class="flex flex-wrap gap-2"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 6: KNOWLEDGE Q&A ==================== -->
+        <section id="view-qa" class="app-view hidden">
+          <div class="bg-white border border-[#E2E8F0] rounded-lg flex flex-col h-[calc(100vh-8rem)] min-h-[540px] overflow-hidden">
+            <div class="px-5 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-semibold text-[#0F172A]">Grounded Knowledge Q&A</h2>
+                <p class="text-[11px] text-[#475569]">Client-side BM25 retrieval over cleared/redacted records only. Click inline citations to inspect source.</p>
+              </div>
+              <button onclick="clearCaseQaHistory()" class="text-xs text-[#475569] hover:text-[#0F172A] px-2.5 py-1 rounded border border-[#E2E8F0] bg-white">Clear Thread</button>
+            </div>
+
+            <div id="qaMessagesContainer" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
+
+            <form onsubmit="submitQaQuestion(event)" class="p-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center gap-2.5">
+              <input id="qaInput" type="text" placeholder="Ask about a process, vendor escalation, server runbook, or client constraint..." class="flex-1 text-xs bg-white border border-[#E2E8F0] rounded-md px-3.5 py-2 focus:outline-none focus:border-[#2563EB]" />
+              <button id="btnQaSend" type="submit" class="px-4 py-2 rounded-md bg-[#18181B] hover:bg-slate-800 text-white text-xs font-medium transition disabled:opacity-50">Query Archive</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 7: SETTINGS ==================== -->
+        <section id="view-settings" class="app-view hidden space-y-6 max-w-3xl">
+          <!-- Model Provider Configuration -->
+          <div class="bg-white border border-[#E2E8F0] rounded-lg p-5 space-y-4">
+            <div>
+              <h2 class="text-sm font-semibold text-[#0F172A]">Model Provider Configuration</h2>
+              <p class="text-xs text-[#475569] mt-0.5">Configure how Handover executes workflow discovery, SOP generation, and Q&A. Keys are stored exclusively in browser localStorage.</p>
+            </div>
+
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="block font-medium text-[#0F172A] mb-1">Active Provider</label>
+                <select id="setProvider" onchange="toggleProviderFields()" class="w-full border border-[#E2E8F0] rounded-md px-3 py-2 bg-white focus:outline-none focus:border-[#2563EB]">
+                  <option value="builtin_gemini">Built-in Gemini (Preview Default)</option>
+                  <option value="custom_gemini">Custom Gemini API Key (Self-Hosted Deployment)</option>
+                  <option value="ollama">Self-Hosted / Local Ollama (Air-Gapped Privacy)</option>
+                </select>
+              </div>
+
+              <div id="fieldCustomGemini" class="hidden space-y-2 p-3.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0]">
+                <label class="block font-medium text-[#0F172A]">Gemini API Key</label>
+                <input id="setGeminiKey" type="password" placeholder="AIzaSy..." class="w-full font-mono border border-[#E2E8F0] rounded-md px-3 py-1.5 bg-white focus:outline-none focus:border-[#2563EB]" />
+                <label class="block font-medium text-[#0F172A] pt-1">Model Name</label>
+                <input id="setGeminiModel" type="text" value="gemini-2.5-flash" class="w-full font-mono border border-[#E2E8F0] rounded-md px-3 py-1.5 bg-white focus:outline-none focus:border-[#2563EB]" />
+              </div>
+
+              <div id="fieldOllama" class="hidden space-y-2 p-3.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0]">
+                <label class="block font-medium text-[#0F172A]">Ollama Chat Endpoint</label>
+                <input id="setOllamaUrl" type="text" value="http://localhost:11434/api/chat" class="w-full font-mono border border-[#E2E8F0] rounded-md px-3 py-1.5 bg-white focus:outline-none focus:border-[#2563EB]" />
+                <label class="block font-medium text-[#0F172A] pt-1">Ollama Model</label>
+                <input id="setOllamaModel" type="text" value="llama3.1" class="w-full font-mono border border-[#E2E8F0] rounded-md px-3 py-1.5 bg-white focus:outline-none focus:border-[#2563EB]" />
+                <p class="text-[11px] text-[#475569]">Note: Ensure Ollama is launched with <span class="font-mono">OLLAMA_ORIGINS="*"</span> to permit browser requests.</p>
+              </div>
+
+              <button onclick="saveModelSettings()" class="px-4 py-2 rounded-md bg-[#18181B] hover:bg-slate-800 text-white font-medium transition">Save Model Settings</button>
+            </div>
+          </div>
+
+          <!-- Backup, Restore & Local Database Controls -->
+          <div class="bg-white border border-[#E2E8F0] rounded-lg p-5 space-y-4">
+            <div>
+              <h2 class="text-sm font-semibold text-[#0F172A]">Workspace Data & Backups</h2>
+              <p class="text-xs text-[#475569] mt-0.5">Export your active offboarding case (records, SOPs, Q&A) as a portable JSON archive, or restore from a backup.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <button onclick="exportCaseBackupJson()" class="px-3.5 py-2 rounded-md text-xs font-medium bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E2E8F0]">Export Active Case (.json)</button>
+              <label class="px-3.5 py-2 rounded-md text-xs font-medium bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#E2E8F0] cursor-pointer">
+                Import Backup (.json)
+                <input type="file" accept=".json" class="hidden" onchange="importCaseBackupJson(event)" />
+              </label>
+              <button onclick="confirmWipeDatabase()" class="px-3.5 py-2 rounded-md text-xs font-medium text-[#DC2626] hover:bg-red-50 border border-red-200 ml-auto">Wipe Local Database</button>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== RIGHT-SIDE SOURCE INSPECTOR DRAWER ==================== -->
+  <div id="sourceDrawerOverlay" onclick="closeSourceDrawer()" class="fixed inset-0 bg-slate-900/30 z-50 hidden justify-end">
+    <div onclick="event.stopPropagation()" class="w-full max-w-lg bg-white h-full border-l border-[#E2E8F0] shadow-xl flex flex-col">
+      <div class="px-5 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC]">
+        <div>
+          <span id="drawerRecId" class="font-mono text-xs font-semibold text-[#2563EB]">REC-001</span>
+          <h3 id="drawerRecSubject" class="text-sm font-semibold text-[#0F172A] mt-0.5">Subject</h3>
+        </div>
+        <button onclick="closeSourceDrawer()" class="p-1 rounded text-[#475569] hover:text-[#0F172A]">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 text-xs flex-1">
+        <div class="grid grid-cols-2 gap-2 p-3 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] font-mono text-[11px]">
+          <div><span class="text-[#475569]">Source:</span> <span id="drawerRecSource" class="text-[#0F172A]"></span></div>
+          <div><span class="text-[#475569]">Date:</span> <span id="drawerRecDate" class="text-[#0F172A]"></span></div>
+          <div class="col-span-2 truncate"><span class="text-[#475569]">Sender:</span> <span id="drawerRecSender" class="text-[#0F172A]"></span></div>
+        </div>
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#475569] mb-1.5">Sanitized Indexed Content</div>
+          <div id="drawerRecBody" class="whitespace-pre-wrap font-mono text-[11px] leading-relaxed p-3.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A]"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL CONTAINER ==================== -->
+  <div id="modalOverlay" onclick="closeModal()" class="fixed inset-0 bg-slate-900/40 z-50 hidden items-center justify-center p-4">
+    <div id="modalBox" onclick="event.stopPropagation()" class="bg-white border border-[#E2E8F0] rounded-lg shadow-xl w-full max-w-md overflow-hidden"></div>
+  </div>
+
+  <!-- ==================== PRINT-READY HANDOVER DOSSIER ==================== -->
+  <div id="printDossier"></div>
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- ==================== APPLICATION JAVASCRIPT ==================== -->
+  <script>
+    // =========================================================================
+    // 1. INDEXEDDB PERSISTENCE LAYER
+    // =========================================================================
+    const DB_NAME = 'HandoverEnterpriseDB';
+    const DB_VERSION = 1;
+    let db = null;
+
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains('cases')) d.createObjectStore('cases', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('records')) {
+            const s = d.createObjectStore('records', { keyPath: 'uid' });
+            s.createIndex('caseId', 'caseId', { unique: false });
+          }
+          if (!d.objectStoreNames.contains('sops')) {
+            const s = d.createObjectStore('sops', { keyPath: 'id' });
+            s.createIndex('caseId', 'caseId', { unique: false });
+          }
+          if (!d.objectStoreNames.contains('qa')) {
+            const s = d.createObjectStore('qa', { keyPath: 'id' });
+            s.createIndex('caseId', 'caseId', { unique: false });
+          }
+          if (!d.objectStoreNames.contains('policies')) d.createObjectStore('policies', { keyPath: 'caseId' });
+        };
+        req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    const idb = {
+      getAll(store) {
+        return new Promise((res, rej) => {
+          const tx = db.transaction(store, 'readonly');
+          const req = tx.objectStore(store).getAll();
+          req.onsuccess = () => res(req.result || []);
+          req.onerror = () => rej(req.error);
+        });
+      },
+      getByIndex(store, indexName, val) {
+        return new Promise((res, rej) => {
+          const tx = db.transaction(store, 'readonly');
+          const req = tx.objectStore(store).index(indexName).getAll(val);
+          req.onsuccess = () => res(req.result || []);
+          req.onerror = () => rej(req.error);
+        });
+      },
+      get(store, key) {
+        return new Promise((res, rej) => {
+          const tx = db.transaction(store, 'readonly');
+          const req = tx.objectStore(store).get(key);
+          req.onsuccess = () => res(req.result || null);
+          req.onerror = () => rej(req.error);
+        });
+      },
+      put(store, obj) {
+        return new Promise((res, rej) => {
+          const tx = db.transaction(store, 'readwrite');
+          const req = tx.objectStore(store).put(obj);
+          req.onsuccess = () => res(req.result);
+          req.onerror = () => rej(req.error);
+        });
+      },
+      delete(store, key) {
+        return new Promise((res, rej) => {
+          const tx = db.transaction(store, 'readwrite');
+          const req = tx.objectStore(store).delete(key);
+          req.onsuccess = () => res();
+          req.onerror = () => rej(req.error);
+        });
+      },
+      clearAll() {
+        return new Promise((res, rej) => {
+          const stores = ['cases', 'records', 'sops', 'qa', 'policies'];
+          const tx = db.transaction(stores, 'readwrite');
+          stores.forEach(s => tx.objectStore(s).clear());
+          tx.oncomplete = () => res();
+          tx.onerror = () => rej(tx.error);
+        });
+      }
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE & DEFAULT POLICY
+    // =========================================================================
+    const DEFAULT_POLICY = {
+      quarantineHR: true,
+      keywordsHR: 'salary, payslip, payroll, ctc, appraisal, compensation, termination letter, hr-payroll',
+      quarantinePersonal: true,
+      keywordsPersonal: 'family trip, family vacation, makemytrip, netbanking, flight confirmed, hotel check-in, one time password, personal bank',
+      quarantineLegal: true,
+      keywordsLegal: 'attorney-client, privileged and confidential, medical leave, diagnosis, prescription',
+      redactKeys: true,
+      redactPasswords: true,
+      redactGovIds: true,
+      redactPhones: true
+    };
+
+    const appState = {
+      cases: [],
+      activeCaseId: null,
+      records: [],
+      sops: [],
+      qa: [],
+      policy: { ...DEFAULT_POLICY },
+      activeView: 'overview',
+      auditFilter: 'all',
+      selectedAuditUid: null,
+      selectedSopId: null,
+      discoveredWorkflows: []
+    };
+
+    // =========================================================================
+    // 3. DETERMINISTIC PRIVACY, PII & COMPLIANCE ENGINE
+    // =========================================================================
+    function applyCompliancePolicy(record, policy) {
+      const rec = { ...record };
+      // Preserve manual compliance overrides
+      if (rec.manualOverride) return rec;
+
+      const flags = [];
+      let sanitized = rec.rawBody || '';
+      const combined = `${rec.sender || ''} ${rec.subject || ''} ${sanitized}`.toLowerCase();
+
+      const checkList = (enabled, csv, label) => {
+        if (!enabled || !csv) return false;
+        const terms = csv.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+        const hit = terms.find(t => combined.includes(t));
+        if (hit) {
+          flags.push(`Quarantine (${label}): matched "${hit}"`);
+          return true;
+        }
+        return false;
+      };
+
+      const isQ =
+        checkList(policy.quarantineHR, policy.keywordsHR, 'HR/Payroll') ||
+        checkList(policy.quarantinePersonal, policy.keywordsPersonal, 'Personal/Banking') ||
+        checkList(policy.quarantineLegal, policy.keywordsLegal, 'Legal/Medical');
+
+      if (isQ) {
+        rec.status = 'quarantined';
+        rec.sanitizedBody = '[QUARANTINED BY COMPLIANCE POLICY — EXCLUDED FROM INDEX]';
+        rec.flags = flags;
+        return rec;
+      }
+
+      // Inline Regex Redaction
+      const redactions = [];
+      const runRegex = (enabled, regex, mask, label) => {
+        if (!enabled) return;
+        if (regex.test(sanitized)) {
+          sanitized = sanitized.replace(regex, mask);
+          redactions.push(label);
+        }
+      };
+
+      runRegex(policy.redactKeys, /\b(AKIA[0-9A-Z]{16}|sk_live_[A-Za-z0-9_\-]{8,}|sk_test_[A-Za-z0-9_\-]{8,}|ghp_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z\-_]{20,}|Bearer\s+[A-Za-z0-9\-._~+/]+=*)\b/g, '[REDACTED_API_KEY]', 'API Key/Token');
+      runRegex(policy.redactPasswords, /\b(password|passcode|pwd|otp)\s*([:=]|is)\s*['"]?[A-Za-z0-9!@#$%^&*_\-]{4,32}['"]?/gi, '$1: [REDACTED_SECRET]', 'Password/OTP');
+      runRegex(policy.redactGovIds, /\b(?:\d{4}[\s\-]?){3}\d{4}\b/g, '[REDACTED_CARD]', 'Credit Card');
+      runRegex(policy.redactGovIds, /\b\d{3}-\d{2}-\d{4}\b/g, '[REDACTED_SSN]', 'SSN');
+      runRegex(policy.redactGovIds, /\b[A-Z]{5}[0-9]{4}[A-Z]\b/g, '[REDACTED_PAN]', 'PAN ID');
+      runRegex(policy.redactPhones, /(\+?\d{1,3}[\s\-]?)?\b\d{5}[\s\-]?\d{5}\b/g, '[REDACTED_PHONE]', 'Phone Number');
+
+      if (redactions.length > 0) {
+        rec.status = 'redacted';
+        rec.sanitizedBody = sanitized;
+        rec.flags = redactions.map(r => `Redacted: ${r}`);
+      } else {
+        rec.status = 'cleared';
+        rec.sanitizedBody = sanitized;
+        rec.flags = [];
+      }
+      return rec;
+    }
+
+    // =========================================================================
+    // 4. REAL CLIENT-SIDE FILE PARSERS (.MBOX, .EML, SLACK .JSON, .CSV, .TXT/.MD)
+    // =========================================================================
+    function decodeQuotedPrintable(str) {
+      return str
+        .replace(/=\r?\n/g, '')
+        .replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    }
+
+    function stripHtmlToText(html) {
+      return html
+        .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+        .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/p>/gi, '\n\n')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
+    }
+
+    function parseRfc2822Message(rawMsg) {
+      const splitIdx = rawMsg.search(/\r?\n\r?\n/);
+      const headerBlock = splitIdx > -1 ? rawMsg.slice(0, splitIdx) : rawMsg;
+      let bodyBlock = splitIdx > -1 ? rawMsg.slice(splitIdx).trim() : '';
+
+      // Unfold multi-line headers
+      const unfolded = headerBlock.replace(/\r?\n[ \t]+/g, ' ');
+      const getHeader = (name) => {
+        const m = unfolded.match(new RegExp(`^${name}:\\s*(.+)$`, 'mi'));
+        return m ? m[1].trim() : '';
+      };
+
+      const from = getHeader('From') || 'Unknown Sender';
+      const to = getHeader('To') || '';
+      const subject = getHeader('Subject') || '(No Subject)';
+      const dateRaw = getHeader('Date');
+      const date = dateRaw ? new Date(dateRaw).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+      const contentType = getHeader('Content-Type');
+      const transferEnc = getHeader('Content-Transfer-Encoding').toLowerCase();
+
+      // Handle multipart MIME
+      const boundaryMatch = contentType.match(/boundary="?([^";\s]+)"?/i);
+      if (boundaryMatch) {
+        const boundary = boundaryMatch[1];
+        const parts = bodyBlock.split('--' + boundary);
+        let plainText = '';
+        let htmlFallback = '';
+        for (const part of parts) {
+          const pSplit = part.search(/\r?\n\r?\n/);
+          if (pSplit === -1) continue;
+          const pHead = part.slice(0, pSplit);
+          let pBody = part.slice(pSplit).trim();
+          const pEnc = (pHead.match(/^Content-Transfer-Encoding:\s*(.+)$/mi)?.[1] || '').toLowerCase();
+          if (pEnc.includes('quoted-printable')) pBody = decodeQuotedPrintable(pBody);
+          else if (pEnc.includes('base64')) {
+            try { pBody = atob(pBody.replace(/\s/g, '')); } catch {}
+          }
+          if (/Content-Type:\s*text\/plain/i.test(pHead)) plainText += pBody + '\n';
+          else if (/Content-Type:\s*text\/html/i.test(pHead)) htmlFallback += pBody + '\n';
+        }
+        bodyBlock = plainText.trim() || stripHtmlToText(htmlFallback);
+      } else {
+        if (transferEnc.includes('quoted-printable')) bodyBlock = decodeQuotedPrintable(bodyBlock);
+        else if (transferEnc.includes('base64')) {
+          try { bodyBlock = atob(bodyBlock.replace(/\s/g, '')); } catch {}
+        }
+        if (/text\/html/i.test(contentType)) bodyBlock = stripHtmlToText(bodyBlock);
+      }
+
+      return {
+        source: 'Email',
+        sender: from,
+        recipients: to,
+        date: isNaN(Date.parse(date)) ? new Date().toISOString().split('T')[0] : date,
+        subject,
+        rawBody: bodyBlock.slice(0, 6000)
+      };
+    }
+
+    function parseUploadedFile(content, filename) {
+      const ext = filename.split('.').pop().toLowerCase();
+      const today = new Date().toISOString().split('T')[0];
+
+      if (ext === 'mbox') {
+        const messages = content.split(/^From /m).filter(m => m.trim().length > 20);
+        return messages.slice(0, 200).map(parseRfc2822Message);
+      }
+      if (ext === 'eml') {
+        return [parseRfc2822Message(content)];
+      }
+      if (ext === 'json') {
+        try {
+          const data = JSON.parse(content);
+          const arr = Array.isArray(data) ? data : (data.messages || [data]);
+          return arr.filter(m => m && (m.text || m.body)).slice(0, 200).map((m, i) => ({
+            source: 'Slack',
+            sender: m.user_profile?.real_name || m.user || m.sender || 'Slack User',
+            date: m.ts ? new Date(parseFloat(m.ts) * 1000).toISOString().split('T')[0] : (m.date || today),
+            subject: m.subject || `Slack Thread (${filename} #${i + 1})`,
+            rawBody: (m.text || m.body || '').slice(0, 5000)
+          }));
+        } catch {
+          return [{ source: 'Document', sender: filename, date: today, subject: filename, rawBody: content.slice(0, 5000) }];
+        }
+      }
+      if (ext === 'csv') {
+        const lines = content.split(/\r?\n/).filter(l => l.trim());
+        if (lines.length < 2) return [];
+        const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim().toLowerCase());
+        return lines.slice(1, 151).map((line, idx) => {
+          const cols = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(c => c.replace(/^"|"$/g, '').trim());
+          const obj = {};
+          headers.forEach((h, i) => obj[h] = cols[i] || '');
+          return {
+            source: 'Ticket/CSV',
+            sender: obj.assignee || obj.reporter || obj.sender || obj.from || filename,
+            date: obj.date || obj.created || today,
+            subject: obj.summary || obj.subject || obj.title || `${filename} Row #${idx + 1}`,
+            rawBody: obj.description || obj.body || obj.notes || line
+          };
+        });
+      }
+      return [{ source: 'Runbook/Note', sender: 'Local Upload', date: today, subject: filename, rawBody: content.slice(0, 8000) }];
+    }
+
+    async function handleFilesSelected(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length || !appState.activeCaseId) return;
+      document.getElementById('ingestProgressText').textContent = `Parsing ${files.length} file(s)...`;
+
+      let count = 0;
+      for (const file of files) {
+        const text = await file.text();
+        const parsed = parseUploadedFile(text, file.name);
+        for (const item of parsed) {
+          await addRecordToActiveCase(item);
+          count++;
+        }
+      }
+      e.target.value = '';
+      document.getElementById('ingestProgressText').textContent = `Ingested ${count} record(s) from ${files.length} file(s).`;
+      await loadActiveCaseData();
+      showToast(`Ingested and scanned ${count} record(s).`, 'success');
+    }
+
+    async function addRecordToActiveCase(item) {
+      const nextNum = appState.records.length + 1;
+      const recId = `REC-${String(nextNum).padStart(3, '0')}`;
+      const base = {
+        uid: `${appState.activeCaseId}_${recId}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+        caseId: appState.activeCaseId,
+        id: recId,
+        source: item.source || 'Note',
+        sender: item.sender || 'Unknown',
+        date: item.date || new Date().toISOString().split('T')[0],
+        subject: item.subject || '(No Subject)',
+        rawBody: item.rawBody || '',
+        manualOverride: false
+      };
+      const evaluated = applyCompliancePolicy(base, appState.policy);
+      await idb.put('records', evaluated);
+      appState.records.push(evaluated);
+    }
+
+    // =========================================================================
+    // 5. REAL GMAIL OAUTH 2.0 CONNECTOR (GOOGLE IDENTITY SERVICES)
+    // =========================================================================
+    function connectAndFetchGmail() {
+      const clientId = document.getElementById('gmailClientId').value.trim();
+      const query = document.getElementById('gmailQuery').value.trim();
+      const maxResults = parseInt(document.getElementById('gmailMaxResults').value, 10) || 25;
+
+      if (!clientId) {
+        showToast('Enter a Google Cloud OAuth Client ID to authorize Gmail.', 'error');
+        return;
+      }
+      if (!window.google?.accounts?.oauth2) {
+        showToast('Google Identity Services script not loaded. Check network connection.', 'error');
+        return;
+      }
+
+      const tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: 'https://www.googleapis.com/auth/gmail.readonly',
+        callback: async (tokenResponse) => {
+          if (tokenResponse.error) {
+            showToast(`OAuth error: ${tokenResponse.error}`, 'error');
+            return;
+          }
+          await fetchGmailMessages(tokenResponse.access_token, query, maxResults);
+        }
+      });
+      tokenClient.requestAccessToken();
+    }
+
+    async function fetchGmailMessages(accessToken, query, maxResults) {
+      showToast('Fetching messages from Gmail API...', 'info');
+      try {
+        const listUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=${maxResults}&q=${encodeURIComponent(query)}`;
+        const listRes = await fetch(listUrl, { headers: { Authorization: `Bearer ${accessToken}` } });
+        const listData = await listRes.json();
+        const msgs = listData.messages || [];
+        let fetched = 0;
+
+        for (const m of msgs) {
+          const msgRes = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=full`, {
+            headers: { Authorization: `Bearer ${accessToken}` }
+          });
+          const detail = await msgRes.json();
+          const headers = detail.payload?.headers || [];
+          const h = (n) => headers.find(x => x.name.toLowerCase() === n.toLowerCase())?.value || '';
+
+          let body = detail.snippet || '';
+          const part = detail.payload?.parts?.find(p => p.mimeType === 'text/plain') || detail.payload;
+          if (part?.body?.data) {
+            try {
+              body = atob(part.body.data.replace(/-/g, '+').replace(/_/g, '/'));
+            } catch {}
+          }
+
+          await addRecordToActiveCase({
+            source: 'Gmail API',
+            sender: h('From') || 'Unknown',
+            date: h('Date') ? new Date(h('Date')).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+            subject: h('Subject') || '(No Subject)',
+            rawBody: body.slice(0, 6000)
+          });
+          fetched++;
+        }
+        await loadActiveCaseData();
+        showToast(`Synced and scanned ${fetched} Gmail message(s).`, 'success');
+      } catch (err) {
+        showToast('Failed to fetch from Gmail API. Verify OAuth origin and scopes.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 6. CLIENT-SIDE BM25 / TF-IDF RETRIEVAL ENGINE (CLEARED & REDACTED ONLY)
+    // =========================================================================
+    function tokenize(text) {
+      return (text || '').toLowerCase().replace(/[^a-z0-9._\-]+/g, ' ').split(/\s+/).filter(w => w.length > 2);
+    }
+
+    function retrieveTopRecords(query, topK = 6) {
+      const eligible = appState.records.filter(r => r.status === 'cleared' || r.status === 'redacted');
+      if (!eligible.length) return [];
+
+      const queryTokens = tokenize(query);
+      if (!queryTokens.length) return eligible.slice(0, topK);
+
+      const N = eligible.length;
+      const docs = eligible.map(r => {
+        const tokens = tokenize(`${r.subject} ${r.subject} ${r.sender} ${r.sanitizedBody}`);
+        const tf = {};
+        tokens.forEach(t => tf[t] = (tf[t] || 0) + 1);
+        return { rec: r, len: tokens.length, tf };
+      });
+      const avgdl = docs.reduce((s, d) => s + d.len, 0) / N || 1;
+
+      const df = {};
+      queryTokens.forEach(q => {
+        df[q] = docs.filter(d => d.tf[q] > 0).length;
+      });
+
+      const k1 = 1.5, b = 0.75;
+      const scored = docs.map(d => {
+        let score = 0;
+        queryTokens.forEach(q => {
+          const f = d.tf[q] || 0;
+          if (f > 0) {
+            const idf = Math.log(1 + (N - df[q] + 0.5) / (df[q] + 0.5));
+            score += idf * ((f * (k1 + 1)) / (f + k1 * (1 - b + b * (d.len / avgdl))));
+          }
+        });
+        return { rec: d.rec, score };
+      });
+
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, topK).map(s => s.rec);
+    }
+
+    // =========================================================================
+    // 7. MODEL PROVIDER ADAPTER (BUILT-IN GEMINI / CUSTOM GEMINI / OLLAMA)
+    // =========================================================================
+    function getModelSettings() {
+      try {
+        return JSON.parse(localStorage.getItem('handover_model_settings')) || {
+          provider: 'builtin_gemini',
+          geminiKey: '',
+          geminiModel: 'gemini-2.5-flash',
+          ollamaUrl: 'http://localhost:11434/api/chat',
+          ollamaModel: 'llama3.1'
+        };
+      } catch {
+        return { provider: 'builtin_gemini', geminiKey: '', geminiModel: 'gemini-2.5-flash', ollamaUrl: 'http://localhost:11434/api/chat', ollamaModel: 'llama3.1' };
+      }
+    }
+
+    async function callLLM({ systemPrompt, userPrompt, jsonSchema = null }) {
+      const cfg = getModelSettings();
+
+      if (cfg.provider === 'ollama') {
+        const res = await fetch(cfg.ollamaUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: cfg.ollamaModel,
+            stream: false,
+            format: jsonSchema ? 'json' : undefined,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPrompt }
+            ]
+          })
+        });
+        if (!res.ok) throw new Error(`Ollama HTTP ${res.status}`);
+        const data = await res.json();
+        return data.message?.content || '';
+      }
+
+      const apiKey = cfg.provider === 'custom_gemini' ? cfg.geminiKey : '';
+      const model = cfg.provider === 'custom_gemini' ? (cfg.geminiModel || 'gemini-2.5-flash') : 'gemini-3-flash-preview';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+      const payload = {
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ parts: [{ text: userPrompt }] }]
+      };
+      if (jsonSchema) {
+        payload.generationConfig = { responseMimeType: 'application/json', responseSchema: jsonSchema };
+      }
+
+      let delay = 1000;
+      for (let i = 0; i <= 3; i++) {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error('Empty model response');
+          return text;
+        } catch (err) {
+          if (i === 3) throw err;
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. WORKFLOW DISCOVERY & SOP GENERATION / EDITOR
+    // =========================================================================
+    async function discoverWorkflows() {
+      const eligible = appState.records.filter(r => r.status === 'cleared' || r.status === 'redacted');
+      if (!eligible.length) {
+        showToast('Ingest and clear at least one work record first.', 'error');
+        return;
+      }
+      const btn = document.getElementById('btnDiscoverWorkflows');
+      btn.disabled = true;
+      btn.textContent = 'Analyzing Archive...';
+
+      const context = eligible.slice(0, 30).map(r => `[${r.id}] (${r.source}) ${r.subject}\n${r.sanitizedBody.slice(0, 800)}`).join('\n---\n');
+      try {
+        const raw = await callLLM({
+          systemPrompt: 'You are an enterprise operations analyst. Extract recurring operational workflows from sanitized employee work records. Return strict JSON.',
+          userPrompt: `Identify repeatable operational workflows from these records:\n\n${context}`,
+          jsonSchema: {
+            type: 'OBJECT',
+            properties: {
+              workflows: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    title: { type: 'STRING' },
+                    frequency: { type: 'STRING' },
+                    tools: { type: 'ARRAY', items: { type: 'STRING' } },
+                    sourceIds: { type: 'ARRAY', items: { type: 'STRING' } }
+                  }
+                }
+              }
+            }
+          }
+        });
+        const parsed = JSON.parse(raw);
+        appState.discoveredWorkflows = parsed.workflows || [];
+        renderDiscoveredWorkflows();
+        showToast(`Identified ${appState.discoveredWorkflows.length} recurring workflows.`, 'success');
+      } catch (err) {
+        showToast('Workflow discovery failed. Check model settings.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Discover Recurring Workflows';
+      }
+    }
+
+    function renderDiscoveredWorkflows() {
+      const container = document.getElementById('discoveredWorkflowsContainer');
+      const grid = document.getElementById('discoveredWorkflowsGrid');
+      if (!appState.discoveredWorkflows.length) {
+        container.classList.add('hidden');
+        return;
+      }
+      container.classList.remove('hidden');
+      grid.innerHTML = appState.discoveredWorkflows.map((w, idx) => `
+        <div class="border border-[#E2E8F0] rounded-md p-3.5 bg-[#F8FAFC] flex flex-col justify-between gap-2.5">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-xs font-semibold text-[#0F172A]">${esc(w.title)}</div>
+              <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] text-[#475569] shrink-0">${esc(w.frequency || 'Recurring')}</span>
+            </div>
+            <div class="flex flex-wrap gap-1 mt-2">
+              ${(w.tools || []).map(t => `<span class="text-[10px] px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] text-[#475569]">${esc(t)}</span>`).join('')}
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-[#E2E8F0]">
+            <span class="font-mono text-[10px] text-[#475569]">${(w.sourceIds || []).join(', ')}</span>
+            <button onclick="generateSopFromWorkflow(${idx})" class="text-[11px] font-medium text-[#2563EB] hover:underline">Generate SOP</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function generateSopFromWorkflow(idx) {
+      const wf = appState.discoveredWorkflows[idx];
+      if (!wf) return;
+      showToast(`Generating SOP: ${wf.title}...`, 'info');
+
+      const relevant = retrieveTopRecords(`${wf.title} ${(wf.tools || []).join(' ')}`, 6);
+      const context = relevant.map(r => `[${r.id}] (${r.source} | ${r.date}) ${r.subject}\nFrom: ${r.sender}\n${r.sanitizedBody}`).join('\n---\n');
+
+      try {
+        const md = await callLLM({
+          systemPrompt: 'You are an enterprise technical writer. Author a concise, production-ready Markdown SOP strictly grounded in the provided sanitized records. Always cite record IDs like [REC-001].',
+          userPrompt: `Author an SOP for "${wf.title}". Use these exact sections:\n# ${wf.title}\n## 1. Scope\n## 2. Trigger & Cadence\n## 3. Required Access & Tools\n## 4. Key Contacts\n## 5. Step-by-Step Procedure\n## 6. Troubleshooting & Escalation\n## 7. Source Citations\n\nRECORDS:\n${context}`
+        });
+        const sop = {
+          id: `sop_${Date.now()}`,
+          caseId: appState.activeCaseId,
+          title: wf.title,
+          status: 'Draft',
+          markdown: md,
+          updatedAt: new Date().toISOString()
+        };
+        await idb.put('sops', sop);
+        appState.sops.unshift(sop);
+        appState.selectedSopId = sop.id;
+        renderPlaybooksView();
+        updateSidebarCounts();
+        showToast('SOP generated and saved as Draft.', 'success');
+      } catch {
+        showToast('Failed to generate SOP.', 'error');
+      }
+    }
+
+    async function createBlankSOP() {
+      const sop = {
+        id: `sop_${Date.now()}`,
+        caseId: appState.activeCaseId,
+        title: 'Untitled Operational Playbook',
+        status: 'Draft',
+        markdown: `# Untitled Operational Playbook\n\n## 1. Scope\n\n## 2. Trigger & Cadence\n\n## 3. Required Access & Tools\n\n## 4. Key Contacts\n\n## 5. Step-by-Step Procedure\n1. \n\n## 6. Troubleshooting & Escalation\n\n## 7. Source Citations\n`,
+        updatedAt: new Date().toISOString()
+      };
+      await idb.put('sops', sop);
+      appState.sops.unshift(sop);
+      appState.selectedSopId = sop.id;
+      renderPlaybooksView();
+      updateSidebarCounts();
+    }
+
+    let sopSaveTimer = null;
+    function handleSopMarkdownEdit() {
+      const md = document.getElementById('sopMarkdownInput').value;
+      document.getElementById('sopMarkdownPreview').innerHTML = renderMarkdown(md);
+      scheduleSopAutosave();
+    }
+
+    function scheduleSopAutosave() {
+      clearTimeout(sopSaveTimer);
+      sopSaveTimer = setTimeout(async () => {
+        const sop = appState.sops.find(s => s.id === appState.selectedSopId);
+        if (!sop) return;
+        sop.title = document.getElementById('sopTitleInput').value.trim() || 'Untitled SOP';
+        sop.status = document.getElementById('sopStatusSelect').value;
+        sop.markdown = document.getElementById('sopMarkdownInput').value;
+        sop.updatedAt = new Date().toISOString();
+        await idb.put('sops', sop);
+        renderSopListSidebar();
+        renderOverview();
+      }, 300);
+    }
+
+    function downloadCurrentSopMd() {
+      const sop = appState.sops.find(s => s.id === appState.selectedSopId);
+      if (!sop) return;
+      downloadFile(`${sop.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`, sop.markdown, 'text/markdown');
+    }
+
+    async function deleteCurrentSop() {
+      if (!appState.selectedSopId) return;
+      await idb.delete('sops', appState.selectedSopId);
+      appState.sops = appState.sops.filter(s => s.id !== appState.selectedSopId);
+      appState.selectedSopId = appState.sops[0]?.id || null;
+      renderPlaybooksView();
+      updateSidebarCounts();
+      showToast('Playbook deleted.', 'info');
+    }
+
+    // =========================================================================
+    // 9. GROUNDED KNOWLEDGE Q&A
+    // =========================================================================
+    async function submitQaQuestion(e) {
+      e.preventDefault();
+      const input = document.getElementById('qaInput');
+      const q = input.value.trim();
+      if (!q) return;
+
+      const eligible = appState.records.filter(r => r.status === 'cleared' || r.status === 'redacted');
+      if (!eligible.length) {
+        showToast('No cleared records available to query.', 'error');
+        return;
+      }
+
+      input.value = '';
+      const userEntry = { id: `qa_${Date.now()}_u`, caseId: appState.activeCaseId, role: 'user', content: q, createdAt: Date.now() };
+      await idb.put('qa', userEntry);
+      appState.qa.push(userEntry);
+      renderQaMessages();
+
+      const btn = document.getElementById('btnQaSend');
+      btn.disabled = true;
+      btn.textContent = 'Querying...';
+
+      const topDocs = retrieveTopRecords(q, 5);
+      const context = topDocs.map(r => `[${r.id}] (${r.source} | ${r.date}) Subject: ${r.subject}\nSender: ${r.sender}\n${r.sanitizedBody}`).join('\n---\n');
+      const activeCase = appState.cases.find(c => c.id === appState.activeCaseId);
+
+      try {
+        const answer = await callLLM({
+          systemPrompt: `You are an institutional knowledge retrieval assistant for the offboarding case of ${activeCase?.employeeName || 'the departing employee'}. Answer strictly using the provided sanitized work records. Cite exact record IDs inline like [REC-001]. If the archive does not contain the answer, explicitly state: "The indexed archive does not contain information to answer this question."`,
+          userPrompt: `INDEXED RECORDS:\n${context}\n\nQUESTION: ${q}`
+        });
+        const aiEntry = { id: `qa_${Date.now()}_a`, caseId: appState.activeCaseId, role: 'assistant', content: answer, createdAt: Date.now() };
+        await idb.put('qa', aiEntry);
+        appState.qa.push(aiEntry);
+        renderQaMessages();
+      } catch {
+        showToast('Query failed. Verify model provider settings.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Query Archive';
+      }
+    }
+
+    async function clearCaseQaHistory() {
+      for (const item of appState.qa) await idb.delete('qa', item.id);
+      appState.qa = [];
+      renderQaMessages();
+    }
+
+    // =========================================================================
+    // 10. DETERMINISTIC CONTACTS & TOOLS EXTRACTION
+    // =========================================================================
+    function extractDirectoryData() {
+      const eligible = appState.records.filter(r => r.status === 'cleared' || r.status === 'redacted');
+      const contactsMap = new Map();
+      const toolsSet = new Set();
+
+      const emailRegex = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
+      const urlDomainRegex = /\b(?:https?:\/\/)?([a-z0-9\-]+\.(?:com|io|org|net|co|dev|app|in))\b/gi;
+      const knownTools = ['AWS', 'Okta', 'Datadog', 'PagerDuty', 'Jira', 'Confluence', 'GitHub', 'Tailscale', 'Slack', 'PostgreSQL', 'Terraform', 'Metabase', 'Stripe', 'Notion', 'Google Workspace'];
+
+      eligible.forEach(r => {
+        const text = `${r.sender} ${r.recipients || ''} ${r.sanitizedBody}`;
+        const emails = text.match(emailRegex) || [];
+        emails.forEach(em => {
+          const lower = em.toLowerCase();
+          if (!contactsMap.has(lower)) {
+            contactsMap.set(lower, { email: lower, domain: lower.split('@')[1], count: 0, lastDate: r.date, records: new Set() });
+          }
+          const c = contactsMap.get(lower);
+          c.count++;
+          if (r.date > c.lastDate) c.lastDate = r.date;
+          c.records.add(r.id);
+        });
+
+        const domains = text.match(urlDomainRegex) || [];
+        domains.forEach(d => {
+          const clean = d.replace(/^https?:\/\//i, '').toLowerCase();
+          if (!clean.includes('@')) toolsSet.add(clean);
+        });
+        knownTools.forEach(t => {
+          if (new RegExp(`\\b${t}\\b`, 'i').test(text)) toolsSet.add(t);
+        });
+      });
+
+      return {
+        contacts: Array.from(contactsMap.values()).sort((a, b) => b.count - a.count),
+        tools: Array.from(toolsSet).sort()
+      };
+    }
+
+    function exportContactsCsv() {
+      const { contacts } = extractDirectoryData();
+      const rows = [['Email', 'Domain', 'Interactions', 'Last Contact', 'Source Records']];
+      contacts.forEach(c => rows.push([c.email, c.domain, c.count, c.lastDate, Array.from(c.records).join(' ')]));
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      downloadFile('handover-contacts.csv', csv, 'text/csv');
+    }
+
+    // =========================================================================
+    // 11. PRINT-READY HANDOVER DOSSIER (PDF)
+    // =========================================================================
+    function exportPrintDossier() {
+      const c = appState.cases.find(x => x.id === appState.activeCaseId);
+      if (!c) return;
+      const { contacts, tools } = extractDirectoryData();
+      const clearedCount = appState.records.filter(r => r.status === 'cleared' || r.status === 'redacted').length;
+
+      document.getElementById('printDossier').innerHTML = `
+        <div style="font-family: Inter, sans-serif; max-width: 800px; margin: 0 auto;">
+          <div style="border-bottom: 2px solid #0F172A; padding-bottom: 12px; margin-bottom: 20px;">
+            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #475569;">Institutional Knowledge Handover Dossier</div>
+            <h1 style="font-size: 24px; font-weight: 700; margin: 4px 0;">${esc(c.employeeName)} — ${esc(c.role)}</h1>
+            <div style="font-size: 12px; color: #475569;">Department: ${esc(c.department)} | Last Working Day: ${esc(c.lastWorkingDay)} | Successor: ${esc(c.successorName)} | Indexed Records: ${clearedCount}</div>
+          </div>
+
+          <h2 style="font-size: 16px; font-weight: 700; margin-bottom: 10px;">1. Standard Operating Procedures (${appState.sops.length})</h2>
+          ${appState.sops.length ? appState.sops.map(s => `
+            <div style="border: 1px solid #E2E8F0; border-radius: 6px; padding: 14px; margin-bottom: 14px;">
+              <div style="font-size: 11px; font-family: monospace; color: #475569; margin-bottom: 6px;">STATUS: ${esc(s.status.toUpperCase())}</div>
+              <div class="md-render">${renderMarkdown(s.markdown)}</div>
+            </div>
+          `).join('') : '<p style="font-size: 12px; color: #475569;">No SOPs authored yet.</p>'}
+
+          <div class="print-break"></div>
+          <h2 style="font-size: 16px; font-weight: 700; margin-bottom: 10px;">2. Key Contacts Directory (${contacts.length})</h2>
+          <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 20px;">
+            <thead><tr style="border-bottom: 1px solid #CBD5E1; text-align: left;"><th style="padding: 6px;">Email</th><th style="padding: 6px;">Domain</th><th style="padding: 6px;">Interactions</th><th style="padding: 6px;">Last Contact</th></tr></thead>
+            <tbody>${contacts.map(ct => `<tr style="border-bottom: 1px solid #E2E8F0;"><td style="padding: 6px; font-family: monospace;">${esc(ct.email)}</td><td style="padding: 6px;">${esc(ct.domain)}</td><td style="padding: 6px;">${ct.count}</td><td style="padding: 6px;">${esc(ct.lastDate)}</td></tr>`).join('')}</tbody>
+          </table>
+
+          <h2 style="font-size: 16px; font-weight: 700; margin-bottom: 8px;">3. Referenced Tools & Systems</h2>
+          <p style="font-size: 12px; color: #334155;">${tools.join(', ') || 'None extracted'}</p>
+        </div>
+      `;
+      window.print();
+    }
+
+    // =========================================================================
+    // 12. UI RENDERING FUNCTIONS
+    // =========================================================================
+    function navigate(view) {
+      appState.activeView = view;
+      document.querySelectorAll('.app-view').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`view-${view}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const active = btn.dataset.nav === view;
+        btn.className = `nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${active ? 'bg-[#F1F5F9] text-[#0F172A]' : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'}`;
+      });
+
+      const titles = {
+        overview: 'Overview', sources: 'Data Sources', privacy: 'Privacy & Audit',
+        playbooks: 'Playbooks & SOPs', directory: 'Contacts & Tools', qa: 'Knowledge Q&A', settings: 'Settings'
+      };
+      document.getElementById('headerViewTitle').textContent = titles[view] || view;
+
+      if (view === 'overview') renderOverview();
+      if (view === 'sources') renderSourcesTable();
+      if (view === 'privacy') renderPrivacyView();
+      if (view === 'playbooks') renderPlaybooksView();
+      if (view === 'directory') renderDirectory();
+      if (view === 'qa') renderQaMessages();
+      if (view === 'settings') loadSettingsUI();
+
+      if (window.innerWidth < 1024) {
+        document.getElementById('sidebar').classList.add('-translate-x-full');
+        document.getElementById('mobileSidebarBackdrop').classList.add('hidden');
+      }
+    }
+
+    function toggleMobileSidebar() {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+      document.getElementById('mobileSidebarBackdrop').classList.toggle('hidden');
+    }
+
+    function renderCaseSelector() {
+      const sel = document.getElementById('caseSelector');
+      sel.innerHTML = appState.cases.map(c => `<option value="${c.id}" ${c.id === appState.activeCaseId ? 'selected' : ''}>${esc(c.employeeName)} — ${esc(c.role)}</option>`).join('');
+      const active = appState.cases.find(c => c.id === appState.activeCaseId);
+      document.getElementById('sidebarCaseMeta').textContent = active ? `LWD: ${active.lastWorkingDay} | Successor: ${active.successorName}` : '';
+      document.getElementById('headerCaseName').textContent = active ? active.employeeName : 'No Active Case';
+    }
+
+    function updateSidebarCounts() {
+      document.getElementById('navCountSources').textContent = appState.records.length;
+      document.getElementById('navCountPrivacy').textContent = appState.records.filter(r => r.status !== 'cleared').length;
+      document.getElementById('navCountSops').textContent = appState.sops.length;
+      const cfg = getModelSettings();
+      const labels = { builtin_gemini: 'Built-in Gemini', custom_gemini: cfg.geminiModel || 'Custom Gemini', ollama: `Ollama (${cfg.ollamaModel})` };
+      document.getElementById('sidebarModelBadge').textContent = labels[cfg.provider] || 'Built-in Gemini';
+    }
+
+    function statusPill(status) {
+      if (status === 'cleared') return `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-[#059669] border border-emerald-200">Cleared</span>`;
+      if (status === 'redacted') return `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-[#D97706] border border-amber-200">Redacted</span>`;
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-red-50 text-[#DC2626] border border-red-200">Quarantined</span>`;
+    }
+
+    function renderOverview() {
+      const c = appState.cases.find(x => x.id === appState.activeCaseId);
+      if (c) {
+        document.getElementById('ovEmployeeName').textContent = c.employeeName;
+        document.getElementById('ovDepartment').textContent = c.department;
+        document.getElementById('ovMetaLine').textContent = `Role: ${c.role}  |  Last Working Day: ${c.lastWorkingDay}  |  Successor: ${c.successorName}`;
+      }
+      const total = appState.records.length;
+      const indexed = appState.records.filter(r => r.status === 'cleared' || r.status === 'redacted').length;
+      const quarantined = appState.records.filter(r => r.status === 'quarantined').length;
+      const verifiedSops = appState.sops.filter(s => s.status === 'Verified').length;
+
+      document.getElementById('kpiTotalRecords').textContent = total;
+      document.getElementById('kpiIndexedRecords').textContent = indexed;
+      document.getElementById('kpiQuarantined').textContent = quarantined;
+      document.getElementById('kpiSops').textContent = `${verifiedSops} / ${appState.sops.length}`;
+
+      const steps = [
+        { label: 'Ingest departing employee work archives (.mbox, Slack, notes)', done: total > 0, nav: 'sources' },
+        { label: 'Run deterministic Privacy & PII compliance scan', done: indexed > 0, nav: 'privacy' },
+        { label: 'Author or generate at least one operational SOP playbook', done: appState.sops.length > 0, nav: 'playbooks' },
+        { label: 'Verify at least one SOP for successor handover', done: verifiedSops > 0, nav: 'playbooks' },
+        { label: 'Verify grounded Q&A retrieval with successor', done: appState.qa.length > 0, nav: 'qa' }
+      ];
+      const pct = Math.round((steps.filter(s => s.done).length / steps.length) * 100);
+      document.getElementById('ovReadinessPct').textContent = `${pct}%`;
+      document.getElementById('ovChecklist').innerHTML = steps.map(s => `
+        <div onclick="navigate('${s.nav}')" class="px-5 py-3 flex items-center justify-between hover:bg-[#F8FAFC] cursor-pointer">
+          <span class="flex items-center gap-2.5 ${s.done ? 'text-[#0F172A]' : 'text-[#475569]'}">
+            <span class="w-4 h-4 rounded-full flex items-center justify-center border ${s.done ? 'bg-[#059669] border-[#059669] text-white' : 'border-[#CBD5E1]'}">
+              ${s.done ? '<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+            </span>
+            ${s.label}
+          </span>
+          <span class="text-[11px] font-medium text-[#2563EB]">Open</span>
+        </div>
+      `).join('');
+
+      document.getElementById('ovRecentSops').innerHTML = appState.sops.length
+        ? appState.sops.slice(0, 5).map(s => `
+            <div onclick="appState.selectedSopId='${s.id}'; navigate('playbooks');" class="px-5 py-3 flex items-center justify-between hover:bg-[#F8FAFC] cursor-pointer">
+              <span class="font-medium text-[#0F172A] truncate pr-2">${esc(s.title)}</span>
+              <span class="font-mono text-[10px] px-1.5 py-0.5 rounded border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]">${esc(s.status)}</span>
+            </div>`).join('')
+        : `<div class="p-6 text-center text-[#475569]">No playbooks created yet.</div>`;
+    }
+
+    function renderSourcesTable() {
+      const q = (document.getElementById('sourcesSearchInput')?.value || '').toLowerCase();
+      const rows = appState.records.filter(r => !q || `${r.id} ${r.subject} ${r.sender}`.toLowerCase().includes(q));
+      const tbody = document.getElementById('sourcesTableBody');
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-10 text-center text-[#475569]">No records ingested for this offboarding case yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(r => `
+        <tr onclick="openSourceDrawerById('${r.id}')" class="hover:bg-[#F8FAFC] cursor-pointer">
+          <td class="px-4 py-2.5 font-mono text-[11px] font-medium text-[#0F172A]">${esc(r.id)}</td>
+          <td class="px-4 py-2.5 text-[#475569]">${esc(r.source)}</td>
+          <td class="px-4 py-2.5 font-medium text-[#0F172A] max-w-md truncate">${esc(r.subject)}</td>
+          <td class="px-4 py-2.5 font-mono text-[11px] text-[#475569] max-w-[180px] truncate">${esc(r.sender)}</td>
+          <td class="px-4 py-2.5 font-mono text-[11px] text-[#475569]">${esc(r.date)}</td>
+          <td class="px-4 py-2.5">${statusPill(r.status)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderPrivacyView() {
+      const p = appState.policy;
+      document.getElementById('polQuarantineHR').checked = p.quarantineHR;
+      document.getElementById('polKeywordsHR').value = p.keywordsHR;
+      document.getElementById('polQuarantinePersonal').checked = p.quarantinePersonal;
+      document.getElementById('polKeywordsPersonal').value = p.keywordsPersonal;
+      document.getElementById('polQuarantineLegal').checked = p.quarantineLegal;
+      document.getElementById('polKeywordsLegal').value = p.keywordsLegal;
+      document.getElementById('polRedactKeys').checked = p.redactKeys;
+      document.getElementById('polRedactPasswords').checked = p.redactPasswords;
+      document.getElementById('polRedactGovIds').checked = p.redactGovIds;
+      document.getElementById('polRedactPhones').checked = p.redactPhones;
+
+      document.querySelectorAll('.audit-filter-btn').forEach(btn => {
+        const active = btn.dataset.af === appState.auditFilter;
+        btn.className = `audit-filter-btn px-2.5 py-1 rounded text-[11px] font-medium ${active ? 'bg-[#18181B] text-white' : 'text-[#475569] hover:bg-[#E2E8F0]/50'}`;
+      });
+
+      const list = appState.records.filter(r => appState.auditFilter === 'all' || r.status === appState.auditFilter);
+      const container = document.getElementById('auditRecordList');
+      container.innerHTML = list.length ? list.map(r => `
+        <div onclick="selectAuditRecord('${r.uid}')" class="p-3.5 cursor-pointer hover:bg-[#F8FAFC] ${appState.selectedAuditUid === r.uid ? 'bg-blue-50/50 border-l-2 border-l-[#2563EB]' : ''}">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-[11px] font-semibold text-[#0F172A]">${esc(r.id)}</span>
+            ${statusPill(r.status)}
+          </div>
+          <div class="text-xs font-medium text-[#0F172A] truncate mt-1">${esc(r.subject)}</div>
+          <div class="text-[11px] text-[#475569] truncate mt-0.5">${(r.flags && r.flags.length) ? esc(r.flags[0]) : esc(r.sender)}</div>
+        </div>
+      `).join('') : `<div class="p-8 text-center text-xs text-[#475569]">No records in this filter.</div>`;
+
+      renderAuditInspector();
+    }
+
+    function setAuditFilter(f) {
+      appState.auditFilter = f;
+      renderPrivacyView();
+    }
+
+    function selectAuditRecord(uid) {
+      appState.selectedAuditUid = uid;
+      renderPrivacyView();
+    }
+
+    function renderAuditInspector() {
+      const box = document.getElementById('auditInspector');
+      const r = appState.records.find(x => x.uid === appState.selectedAuditUid);
+      if (!r) {
+        box.innerHTML = `<div class="m-auto text-center text-xs text-[#475569]">Select a record from the audit list to inspect metadata, compliance flags, and original vs. sanitized diff.</div>`;
+        return;
+      }
+
+      const highlightedSanitized = esc(r.sanitizedBody).replace(/(\[REDACTED_[A-Z_]+\]|\[QUARANTINED[^\]]*\])/g, `<span class="redacted-token">$1</span>`);
+      box.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#E2E8F0]">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-xs font-semibold text-[#2563EB]">${esc(r.id)}</span>
+                ${statusPill(r.status)}
+              </div>
+              <h3 class="text-sm font-semibold text-[#0F172A] mt-1">${esc(r.subject)}</h3>
+              <div class="font-mono text-[11px] text-[#475569] mt-0.5">${esc(r.sender)} | ${esc(r.date)} | ${esc(r.source)}</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="overrideRecordStatus('${r.uid}', 'cleared')" class="px-2.5 py-1 rounded text-[11px] font-medium bg-white hover:bg-emerald-50 text-[#059669] border border-[#E2E8F0]">Approve</button>
+              <button onclick="overrideRecordStatus('${r.uid}', 'quarantined')" class="px-2.5 py-1 rounded text-[11px] font-medium bg-white hover:bg-red-50 text-[#DC2626] border border-[#E2E8F0]">Quarantine</button>
+              <button onclick="deleteRecordPermanently('${r.uid}')" class="px-2.5 py-1 rounded text-[11px] font-medium bg-white hover:bg-red-50 text-[#475569] border border-[#E2E8F0]">Delete</button>
+            </div>
+          </div>
+
+          ${(r.flags && r.flags.length) ? `
+            <div class="p-2.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] space-y-1">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-[#475569]">Compliance Flags</div>
+              ${r.flags.map(f => `<div class="font-mono text-[11px] text-[#0F172A]">- ${esc(f)}</div>`).join('')}
+            </div>` : ''}
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <div class="text-[10px] font-mono uppercase tracking-wider text-[#475569] mb-1">Original Raw Content</div>
+              <pre class="whitespace-pre-wrap font-mono text-[11px] leading-relaxed p-3 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] max-h-72 overflow-y-auto text-[#475569]">${esc(r.rawBody)}</pre>
+            </div>
+            <div>
+              <div class="text-[10px] font-mono uppercase tracking-wider text-[#0F172A] mb-1">Sanitized Indexed Content</div>
+              <div class="whitespace-pre-wrap font-mono text-[11px] leading-relaxed p-3 rounded-md bg-white border border-[#E2E8F0] max-h-72 overflow-y-auto text-[#0F172A]">${highlightedSanitized}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function saveAndRescanPolicy() {
+      appState.policy = {
+        caseId: appState.activeCaseId,
+        quarantineHR: document.getElementById('polQuarantineHR').checked,
+        keywordsHR: document.getElementById('polKeywordsHR').value,
+        quarantinePersonal: document.getElementById('polQuarantinePersonal').checked,
+        keywordsPersonal: document.getElementById('polKeywordsPersonal').value,
+        quarantineLegal: document.getElementById('polQuarantineLegal').checked,
+        keywordsLegal: document.getElementById('polKeywordsLegal').value,
+        redactKeys: document.getElementById('polRedactKeys').checked,
+        redactPasswords: document.getElementById('polRedactPasswords').checked,
+        redactGovIds: document.getElementById('polRedactGovIds').checked,
+        redactPhones: document.getElementById('polRedactPhones').checked
+      };
+      await idb.put('policies', appState.policy);
+
+      for (let i = 0; i < appState.records.length; i++) {
+        appState.records[i].manualOverride = false;
+        appState.records[i] = applyCompliancePolicy(appState.records[i], appState.policy);
+        await idb.put('records', appState.records[i]);
+      }
+      renderPrivacyView();
+      updateSidebarCounts();
+      showToast('Policy saved and all records re-scanned.', 'success');
+    }
+
+    async function overrideRecordStatus(uid, newStatus) {
+      const rec = appState.records.find(r => r.uid === uid);
+      if (!rec) return;
+      rec.manualOverride = true;
+      rec.status = newStatus;
+      if (newStatus === 'cleared') {
+        rec.sanitizedBody = rec.rawBody;
+        rec.flags = ['Manual Compliance Approval'];
+      } else if (newStatus === 'quarantined') {
+        rec.sanitizedBody = '[QUARANTINED MANUALLY — EXCLUDED FROM INDEX]';
+        rec.flags = ['Manual Quarantine'];
+      }
+      await idb.put('records', rec);
+      renderPrivacyView();
+      updateSidebarCounts();
+      showToast(`Record ${rec.id} marked as ${newStatus}.`, 'info');
+    }
+
+    async function deleteRecordPermanently(uid) {
+      await idb.delete('records', uid);
+      appState.records = appState.records.filter(r => r.uid !== uid);
+      appState.selectedAuditUid = null;
+      renderPrivacyView();
+      updateSidebarCounts();
+      showToast('Record permanently deleted.', 'info');
+    }
+
+    function renderPlaybooksView() {
+      renderSopListSidebar();
+      const sop = appState.sops.find(s => s.id === appState.selectedSopId);
+      const empty = document.getElementById('sopEditorEmpty');
+      const ws = document.getElementById('sopEditorWorkspace');
+      if (!sop) {
+        empty.classList.remove('hidden');
+        ws.classList.add('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      ws.classList.remove('hidden');
+      document.getElementById('sopTitleInput').value = sop.title;
+      document.getElementById('sopStatusSelect').value = sop.status;
+      document.getElementById('sopMarkdownInput').value = sop.markdown;
+      document.getElementById('sopMarkdownPreview').innerHTML = renderMarkdown(sop.markdown);
+    }
+
+    function renderSopListSidebar() {
+      const el = document.getElementById('sopListSidebar');
+      el.innerHTML = appState.sops.length ? appState.sops.map(s => `
+        <div onclick="appState.selectedSopId='${s.id}'; renderPlaybooksView();" class="p-3 cursor-pointer hover:bg-[#F8FAFC] ${appState.selectedSopId === s.id ? 'bg-blue-50/50 border-l-2 border-l-[#2563EB]' : ''}">
+          <div class="text-xs font-medium text-[#0F172A] truncate">${esc(s.title)}</div>
+          <div class="flex items-center justify-between mt-1">
+            <span class="font-mono text-[10px] ${s.status === 'Verified' ? 'text-[#059669]' : 'text-[#475569]'}">${esc(s.status)}</span>
+            <span class="font-mono text-[10px] text-[#94A3B8]">${s.updatedAt.split('T')[0]}</span>
+          </div>
+        </div>
+      `).join('') : `<div class="p-6 text-center text-xs text-[#475569]">No playbooks yet.</div>`;
+    }
+
+    function renderDirectory() {
+      const { contacts, tools } = extractDirectoryData();
+      const q = (document.getElementById('dirSearchInput')?.value || '').toLowerCase();
+      const filtered = contacts.filter(c => !q || c.email.includes(q) || c.domain.includes(q));
+
+      document.getElementById('contactsTableBody').innerHTML = filtered.length ? filtered.map(c => `
+        <tr class="hover:bg-[#F8FAFC]">
+          <td class="px-4 py-2.5 font-mono text-[11px] font-medium text-[#0F172A]">${esc(c.email)}</td>
+          <td class="px-4 py-2.5 text-[#475569]">${esc(c.domain)}</td>
+          <td class="px-4 py-2.5 font-mono text-[11px] text-[#0F172A]">${c.count}</td>
+          <td class="px-4 py-2.5 font-mono text-[11px] text-[#475569]">${esc(c.lastDate)}</td>
+          <td class="px-4 py-2.5 font-mono text-[10px] text-[#2563EB]">${Array.from(c.records).slice(0, 4).join(', ')}</td>
+        </tr>
+      `).join('') : `<tr><td colspan="5" class="px-4 py-8 text-center text-[#475569]">No contacts extracted from cleared records.</td></tr>`;
+
+      document.getElementById('toolsDirectoryGrid').innerHTML = tools.length
+        ? tools.map(t => `<span class="font-mono text-[11px] px-2.5 py-1 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-[#0F172A]">${esc(t)}</span>`).join('')
+        : `<span class="text-xs text-[#475569]">No tools or domains extracted yet.</span>`;
+    }
+
+    function renderQaMessages() {
+      const box = document.getElementById('qaMessagesContainer');
+      if (!appState.qa.length) {
+        box.innerHTML = `<div class="max-w-lg mx-auto my-12 text-center space-y-2">
+          <div class="text-sm font-semibold text-[#0F172A]">Query the Offboarding Archive</div>
+          <p class="text-xs text-[#475569]">Answers are grounded strictly in cleared and redacted records retrieved via client-side BM25 scoring. Inline citations link directly to the source record.</p>
+        </div>`;
+        return;
+      }
+      box.innerHTML = appState.qa.map(m => {
+        if (m.role === 'user') {
+          return `<div class="flex justify-end"><div class="bg-[#18181B] text-white text-xs rounded-lg px-3.5 py-2.5 max-w-2xl">${esc(m.content)}</div></div>`;
+        }
+        let html = renderMarkdown(m.content);
+        html = html.replace(/\[(REC-\d+)\]/g, `<button onclick="openSourceDrawerById('$1')" class="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded bg-blue-50 hover:bg-blue-100 text-[#2563EB] font-mono text-[10px] font-semibold border border-blue-200">$1</button>`);
+        return `<div class="flex justify-start"><div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-4 py-3 max-w-3xl md-render">${html}</div></div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // =========================================================================
+    // 13. SETTINGS, BACKUP & MODALS
+    // =========================================================================
+    function loadSettingsUI() {
+      const cfg = getModelSettings();
+      document.getElementById('setProvider').value = cfg.provider;
+      document.getElementById('setGeminiKey').value = cfg.geminiKey || '';
+      document.getElementById('setGeminiModel').value = cfg.geminiModel || 'gemini-2.5-flash';
+      document.getElementById('setOllamaUrl').value = cfg.ollamaUrl || 'http://localhost:11434/api/chat';
+      document.getElementById('setOllamaModel').value = cfg.ollamaModel || 'llama3.1';
+      toggleProviderFields();
+    }
+
+    function toggleProviderFields() {
+      const p = document.getElementById('setProvider').value;
+      document.getElementById('fieldCustomGemini').classList.toggle('hidden', p !== 'custom_gemini');
+      document.getElementById('fieldOllama').classList.toggle('hidden', p !== 'ollama');
+    }
+
+    function saveModelSettings() {
+      const cfg = {
+        provider: document.getElementById('setProvider').value,
+        geminiKey: document.getElementById('setGeminiKey').value.trim(),
+        geminiModel: document.getElementById('setGeminiModel').value.trim(),
+        ollamaUrl: document.getElementById('setOllamaUrl').value.trim(),
+        ollamaModel: document.getElementById('setOllamaModel').value.trim()
+      };
+      localStorage.setItem('handover_model_settings', JSON.stringify(cfg));
+      updateSidebarCounts();
+      showToast('Model provider settings saved locally.', 'success');
+    }
+
+    function exportCaseBackupJson() {
+      const activeCase = appState.cases.find(c => c.id === appState.activeCaseId);
+      const payload = { version: 1, exportedAt: new Date().toISOString(), case: activeCase, policy: appState.policy, records: appState.records, sops: appState.sops, qa: appState.qa };
+      downloadFile(`handover-backup-${activeCase.id}.json`, JSON.stringify(payload, null, 2), 'application/json');
+      showToast('Case backup exported.', 'success');
+    }
+
+    async function importCaseBackupJson(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (!data.case?.id) throw new Error('Invalid backup format');
+        await idb.put('cases', data.case);
+        if (data.policy) await idb.put('policies', { ...data.policy, caseId: data.case.id });
+        for (const r of (data.records || [])) await idb.put('records', r);
+        for (const s of (data.sops || [])) await idb.put('sops', s);
+        for (const q of (data.qa || [])) await idb.put('qa', q);
+        await bootstrapApp(data.case.id);
+        showToast(`Imported case: ${data.case.employeeName}`, 'success');
+      } catch {
+        showToast('Failed to import backup JSON.', 'error');
+      }
+      e.target.value = '';
+    }
+
+    function confirmWipeDatabase() {
+      openModal(`
+        <div class="p-5 space-y-4">
+          <h3 class="text-sm font-semibold text-[#0F172A]">Wipe Local Database</h3>
+          <p class="text-xs text-[#475569]">This will permanently delete all offboarding cases, ingested records, SOPs, and Q&A history from IndexedDB on this browser.</p>
+          <div class="flex justify-end gap-2 pt-2">
+            <button onclick="closeModal()" class="px-3 py-1.5 rounded-md text-xs font-medium border border-[#E2E8F0]">Cancel</button>
+            <button onclick="executeWipeDatabase()" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[#DC2626] text-white">Wipe Permanently</button>
+          </div>
+        </div>
+      `);
+    }
+
+    async function executeWipeDatabase() {
+      await idb.clearAll();
+      closeModal();
+      await bootstrapApp();
+      showToast('Local IndexedDB wiped.', 'info');
+    }
+
+    function openNewCaseModal() {
+      openModal(`
+        <form onsubmit="createNewCase(event)" class="p-5 space-y-3.5 text-xs">
+          <h3 class="text-sm font-semibold text-[#0F172A]">New Offboarding Case</h3>
+          <div><label class="block font-medium text-[#475569] mb-1">Departing Employee Name</label><input id="ncName" required class="w-full border border-[#E2E8F0] rounded-md px-2.5 py-1.5" placeholder="e.g., Priya Deshmukh" /></div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="block font-medium text-[#475569] mb-1">Role</label><input id="ncRole" required class="w-full border border-[#E2E8F0] rounded-md px-2.5 py-1.5" placeholder="Staff SRE" /></div>
+            <div><label class="block font-medium text-[#475569] mb-1">Department</label><input id="ncDept" required class="w-full border border-[#E2E8F0] rounded-md px-2.5 py-1.5" placeholder="Infrastructure" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="block font-medium text-[#475569] mb-1">Last Working Day</label><input id="ncLwd" type="date" required class="w-full border border-[#E2E8F0] rounded-md px-2.5 py-1.5" /></div>
+            <div><label class="block font-medium text-[#475569] mb-1">Successor Name</label><input id="ncSucc" required class="w-full border border-[#E2E8F0] rounded-md px-2.5 py-1.5" placeholder="Karan Patel" /></div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-md border border-[#E2E8F0]">Cancel</button>
+            <button type="submit" class="px-3 py-1.5 rounded-md bg-[#18181B] text-white font-medium">Create Case</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function createNewCase(e) {
+      e.preventDefault();
+      const newCase = {
+        id: `case_${Date.now()}`,
+        employeeName: document.getElementById('ncName').value.trim(),
+        role: document.getElementById('ncRole').value.trim(),
+        department: document.getElementById('ncDept').value.trim(),
+        lastWorkingDay: document.getElementById('ncLwd').value,
+        successorName: document.getElementById('ncSucc').value.trim()
+      };
+      await idb.put('cases', newCase);
+      await idb.put('policies', { caseId: newCase.id, ...DEFAULT_POLICY });
+      closeModal();
+      await bootstrapApp(newCase.id);
+      showToast(`Created offboarding case for ${newCase.employeeName}.`, 'success');
+    }
+
+    function openManualRecordModal() {
+      openModal(`
+        <form onsubmit="submitManualRecord(event)" class="p-5 space-y-3 text-xs">
+          <h3 class="text-sm font-semibold text-[#0F172A]">Add Manual Work Record</h3>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="block font-medium text-[#475569] mb-1">Source</label><select id="mrSource" class="w-full border border-[#E2E8F0] rounded-md px-2 py-1.5"><option>Email</option><option>Slack</option><option>Runbook/Note</option></select></div>
+            <div><label class="block font-medium text-[#475569] mb-1">Sender / Channel</label><input id="mrSender" required class="w-full border border-[#E2E8F0] rounded-md px-2.5 py-1.5" placeholder="name@company.com" /></div>
+          </div>
+          <div><label class="block font-medium text-[#475569] mb-1">Subject / Title</label><input id="mrSubject" required class="w-full border border-[#E2E8F0] rounded-md px-2.5 py-1.5" /></div>
+          <div><label class="block font-medium text-[#475569] mb-1">Content</label><textarea id="mrBody" rows="5" required class="w-full border border-[#E2E8F0] rounded-md px-2.5 py-1.5 font-mono text-[11px]"></textarea></div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-3 py-1.5 rounded-md border border-[#E2E8F0]">Cancel</button>
+            <button type="submit" class="px-3 py-1.5 rounded-md bg-[#18181B] text-white font-medium">Ingest & Scan</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function submitManualRecord(e) {
+      e.preventDefault();
+      await addRecordToActiveCase({
+        source: document.getElementById('mrSource').value,
+        sender: document.getElementById('mrSender').value.trim(),
+        subject: document.getElementById('mrSubject').value.trim(),
+        rawBody: document.getElementById('mrBody').value.trim()
+      });
+      closeModal();
+      await loadActiveCaseData();
+      showToast('Record ingested and scanned.', 'success');
+    }
+
+    function openSourceDrawerById(recId) {
+      const r = appState.records.find(x => x.id === recId);
+      if (!r) return;
+      document.getElementById('drawerRecId').textContent = r.id;
+      document.getElementById('drawerRecSubject').textContent = r.subject;
+      document.getElementById('drawerRecSource').textContent = r.source;
+      document.getElementById('drawerRecDate').textContent = r.date;
+      document.getElementById('drawerRecSender').textContent = r.sender;
+      document.getElementById('drawerRecBody').textContent = r.sanitizedBody;
+      const ov = document.getElementById('sourceDrawerOverlay');
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+    }
+
+    function closeSourceDrawer() {
+      const ov = document.getElementById('sourceDrawerOverlay');
+      ov.classList.add('hidden');
+      ov.classList.remove('flex');
+    }
+
+    function openModal(html) {
+      document.getElementById('modalBox').innerHTML = html;
+      const ov = document.getElementById('modalOverlay');
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+    }
+
+    function closeModal() {
+      const ov = document.getElementById('modalOverlay');
+      ov.classList.add('hidden');
+      ov.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 14. SAMPLE IT OPERATIONS ARCHIVE (OPTIONAL PARSER TEST)
+    // =========================================================================
+    async function loadSampleArchive() {
+      const samples = [
+        { source: 'Email', sender: 'rohan.kulkarni@acmecorp.io', date: '2026-11-18', subject: 'Meridian FinTech — Enterprise SSO & Sandbox Provisioning', rawBody: 'Steps for Meridian FinTech onboarding:\n1. Create tenant in Okta Admin under Enterprise-Clients.\n2. Request SAML metadata XML from sandeep@meridianfintech.com.\n3. Provision staging in AWS us-east-1 via Terraform workspace meridian-stg.\n4. Whitelist 52.14.88.10 on Meridian firewall for webhook callbacks.' },
+        { source: 'Email', sender: 'priya.menon@apexcorp.in', date: '2026-11-22', subject: 'RE: Invoice #INV-8841 Discrepancy & Billing Escalation', rawBody: 'Whenever Apex Corp portal double-counts overage fees, do not pay directly. Email priya.menon@apexcorp.in and CC billing-disputes@apexcorp.in with Datadog egress CSV. Credit note issued within 48 hours. Variance > $1,500 requires Finance Lead meera.joshi@acmecorp.io approval.' },
+        { source: 'Slack', sender: '#prod-incidents', date: '2026-11-25', subject: 'Runbook: pune-prod-db-01 PostgreSQL CPU > 90%', rawBody: '1. Query pg_stat_activity for long-running Metabase analytics queries.\n2. Terminate runaway PID via pg_terminate_backend(pid).\n3. If CPU remains >85% for 5 mins, route read-only traffic to pune-prod-replica-02 in AWS RDS.\n4. Never restart primary during 9 AM - 4 PM IST.' },
+        { source: 'Slack', sender: '#client-novaretail', date: '2026-12-02', subject: 'NovaRetail Tuesday Deployment Freeze', rawBody: 'CTO vikram@novaretail.co enforces a strict Tuesday deployment freeze (11 AM - 3 PM IST flash sales). Always notify #ext-novaretail 24 hours before production releases.' },
+        { source: 'Slack', sender: '#ops-handover', date: '2026-12-06', subject: 'Stripe Staging Webhook & Backup Escalation', rawBody: 'Run stripe listen --forward-to localhost:8080/webhook. Rotate old staging key sk_live_9823479283479283 in AWS Secrets Manager. Backup SRE on-call mobile: +91-98201-55412.' },
+        { source: 'Email', sender: 'hr-payroll@acmecorp.io', date: '2026-11-30', subject: 'CONFIDENTIAL: November 2026 Salary Slip & Appraisal CTC', rawBody: 'Attached is your November 2026 payslip and annual CTC compensation breakdown. Strictly confidential HR payroll document.' },
+        { source: 'Email', sender: 'alerts@hdfcbank.net', date: '2026-12-04', subject: 'HDFC Bank Alert: NetBanking One Time Password', rawBody: 'Your OTP for HDFC NetBanking login is 849201. Do not share with anyone.' }
+      ];
+      for (const s of samples) await addRecordToActiveCase(s);
+      await loadActiveCaseData();
+      showToast(`Loaded ${samples.length} sample IT Operations records through compliance scanner.`, 'success');
+    }
+
+    // =========================================================================
+    // 15. UTILITIES & BOOTSTRAP
+    // =========================================================================
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function renderMarkdown(md) {
+      let html = esc(md);
+      html = html.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+      html = html.replace(/^### (.*$)/gim, '<h3>$1</h3>');
+      html = html.replace(/^## (.*$)/gim, '<h2>$1</h2>');
+      html = html.replace(/^# (.*$)/gim, '<h1>$1</h1>');
+      html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+      html = html.replace(/^\s*[-*]\s+(.*$)/gim, '<li>$1</li>');
+      html = html.replace(/^\s*\d+\.\s+(.*$)/gim, '<li>$1</li>');
+      html = html.replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>');
+      html = html.replace(/<\/ul>\s*<ul>/g, '');
+      html = html.replace(/\n\n/g, '</p><p>');
+      html = html.replace(/\n/g, '<br>');
+      return `<p>${html}</p>`;
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastContainer');
+      const border = type === 'success' ? 'border-l-[#059669]' : (type === 'error' ? 'border-l-[#DC2626]' : 'border-l-[#2563EB]');
+      const el = document.createElement('div');
+      el.className = `bg-white border border-[#E2E8F0] border-l-4 ${border} shadow-md rounded-md px-3.5 py-2.5 text-xs font-medium text-[#0F172A]`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    async function switchCase(caseId) {
+      appState.activeCaseId = caseId;
+      appState.selectedAuditUid = null;
+      appState.selectedSopId = null;
+      appState.discoveredWorkflows = [];
+      await loadActiveCaseData();
+      navigate(appState.activeView);
+    }
+
+    async function loadActiveCaseData() {
+      const cid = appState.activeCaseId;
+      appState.records = await idb.getByIndex('records', 'caseId', cid);
+      appState.sops = (await idb.getByIndex('sops', 'caseId', cid)).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+      appState.qa = (await idb.getByIndex('qa', 'caseId', cid)).sort((a, b) => a.createdAt - b.createdAt);
+      appState.policy = (await idb.get('policies', cid)) || { caseId: cid, ...DEFAULT_POLICY };
+      renderCaseSelector();
+      updateSidebarCounts();
+      if (appState.activeView === 'overview') renderOverview();
+      if (appState.activeView === 'sources') renderSourcesTable();
+      if (appState.activeView === 'privacy') renderPrivacyView();
+      if (appState.activeView === 'playbooks') renderPlaybooksView();
+      if (appState.activeView === 'directory') renderDirectory();
+      if (appState.activeView === 'qa') renderQaMessages();
+    }
+
+    async function bootstrapApp(targetCaseId = null) {
+      if (!db) await initDB();
+      appState.cases = await idb.getAll('cases');
+      if (!appState.cases.length) {
+        const defaultCase = {
+          id: 'case_default_01',
+          employeeName: 'Default Offboarding Case',
+          role: 'IT & Operations Lead',
+          department: 'Operations',
+          lastWorkingDay: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
+          successorName: 'Unassigned'
+        };
+        await idb.put('cases', defaultCase);
+        await idb.put('policies', { caseId: defaultCase.id, ...DEFAULT_POLICY });
+        appState.cases = [defaultCase];
+      }
+      appState.activeCaseId = targetCaseId || appState.cases[0].id;
+      await loadActiveCaseData();
+      navigate(appState.activeView);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => bootstrapApp());
+  </script>
+</body>
+</html>
