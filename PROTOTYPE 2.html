@@ -83,6 +83,94 @@
       .print-break { page-break-before: always; }
     }
   </style>
+  <meta name="description" content="Handover helps teams preserve operational knowledge, manage employee offboarding, and create secure, searchable handover documentation." />
+  <meta name="theme-color" content="#f5f7fb" />
+  <style id="professional-ui-refresh">
+    :root {
+      --app-canvas: #f5f7fb;
+      --app-surface: #ffffff;
+      --app-line: #e7ebf2;
+      --app-ink: #172033;
+      --app-muted: #667085;
+      --app-accent: #3157d5;
+      --app-radius: 12px;
+    }
+    html { scroll-behavior: smooth; }
+    body { background: var(--app-canvas); color: var(--app-ink); letter-spacing: -0.01em; }
+    #sidebar {
+      background: #fbfcfe;
+      border-color: var(--app-line);
+      box-shadow: 8px 0 28px rgba(20, 34, 66, .035);
+    }
+    #sidebar > div:first-child { background: rgba(255,255,255,.92); }
+    .nav-item {
+      min-height: 38px;
+      color: #596579;
+      border: 1px solid transparent;
+    }
+    .nav-item:hover {
+      color: #1d2a43;
+      background: #eef2fb;
+      border-color: #e4eaf8;
+    }
+    .nav-item.active, .nav-item[aria-current="page"] {
+      color: #2447b8;
+      background: #eaf0ff;
+      border-color: #dce6ff;
+      box-shadow: inset 3px 0 0 #3157d5;
+    }
+    header, .sticky.top-0 {
+      background: rgba(255,255,255,.92);
+      backdrop-filter: blur(14px);
+      border-color: var(--app-line);
+    }
+    main, #mainContent { color: var(--app-ink); }
+    .bg-white.border, .bg-white[class*="border-"] {
+      border-color: var(--app-line) !important;
+      border-radius: var(--app-radius);
+      box-shadow: 0 2px 8px rgba(24, 39, 75, .035), 0 12px 28px rgba(24, 39, 75, .025);
+      transition: box-shadow .18s ease, border-color .18s ease, transform .18s ease;
+    }
+    .bg-white.border:hover, .bg-white[class*="border-"]:hover {
+      border-color: #d8e0ef !important;
+    }
+    button, input, select, textarea { font: inherit; }
+    button { transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease; }
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 3px solid rgba(49,87,213,.22);
+      outline-offset: 2px;
+    }
+    button:not(:disabled):active { transform: translateY(1px); }
+    input, select, textarea {
+      border-color: #dce2ec !important;
+      border-radius: 8px !important;
+      background-color: #fff;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: #7894ed !important;
+      box-shadow: 0 0 0 3px rgba(49,87,213,.10);
+    }
+    table thead th { color: #657189; letter-spacing: .075em; }
+    table tbody tr { transition: background-color .14s ease; }
+    table tbody tr:hover { background: #f7f9fd; }
+    #modalOverlay > div, #sourceDrawerOverlay > div {
+      border: 1px solid var(--app-line);
+      border-radius: 16px;
+      box-shadow: 0 24px 80px rgba(16, 24, 40, .2);
+    }
+    #toastContainer > div {
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(16, 24, 40, .12);
+    }
+    ::selection { background: #dce6ff; color: #19378f; }
+    @media (max-width: 640px) {
+      #sidebar { box-shadow: 16px 0 40px rgba(16, 24, 40, .16); }
+      .flex-1.p-4.sm\\:p-6 { padding: 1rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
 </head>
 <body class="overflow-x-hidden">
 
@@ -1540,7 +1628,7 @@
 
       document.querySelectorAll('.nav-item').forEach(btn => {
         const active = btn.dataset.nav === view;
-        btn.className = `nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${active ? 'bg-[#F1F5F9] text-[#0F172A]' : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'}`;
+        btn.className = `nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${active ? 'active bg-[#F1F5F9] text-[#0F172A]' : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'}`;
       });
 
       const titles = {
