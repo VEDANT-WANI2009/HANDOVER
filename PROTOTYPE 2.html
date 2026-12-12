@@ -1628,7 +1628,7 @@
 
       document.querySelectorAll('.nav-item').forEach(btn => {
         const active = btn.dataset.nav === view;
-        btn.className = `nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${active ? 'bg-[#F1F5F9] text-[#0F172A]' : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'}`;
+        btn.className = `nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors ${active ? 'active bg-[#F1F5F9] text-[#0F172A]' : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'}`;
       });
 
       const titles = {
